@@ -1,5 +1,7 @@
 # lsh
 
+A fork of mrsh.
+
 ## Build
 
 The POSIX Make build uses the classic configure + make flow:
@@ -13,5 +15,4 @@ Feel free to send pull requests and/or issues.
 
 ## License
 
-MIT
-
+MIT (same as mrsh)
