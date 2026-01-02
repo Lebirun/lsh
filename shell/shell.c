@@ -1,8 +1,8 @@
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
 #include <errno.h>
-#include <mrsh/hashtable.h>
-#include <mrsh/parser.h>
+#include <lsh/hashtable.h>
+#include <lsh/parser.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -53,6 +53,8 @@ void mrsh_state_set_parser_alias_func(
 
 static void state_string_finish_iterator(const char *key, void *value,
 		void *user_data) {
+	(void)key;
+	(void)user_data;
 	free(value);
 }
 
@@ -66,10 +68,14 @@ static void variable_destroy(struct mrsh_variable *var) {
 
 static void state_var_finish_iterator(const char *key, void *value,
 		void *user_data) {
+	(void)key;
+	(void)user_data;
 	variable_destroy((struct mrsh_variable *)value);
 }
 
 static void state_fn_finish_iterator(const char *key, void *value, void *_) {
+	(void)key;
+	(void)_;
 	function_destroy((struct mrsh_function *)value);
 }
 

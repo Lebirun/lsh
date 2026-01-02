@@ -69,7 +69,7 @@ static int run_command(struct mrsh_state *state, int argc, char *argv[],
 		return 127;
 	}
 
-	// TODO: job control support
+	
 	pid_t pid = fork();
 	if (pid < 0) {
 		perror("fork");
@@ -77,7 +77,7 @@ static int run_command(struct mrsh_state *state, int argc, char *argv[],
 	} else if (pid == 0) {
 		execv(path, argv);
 
-		// Something went wrong
+		
 		perror(argv[0]);
 		exit(126);
 	}

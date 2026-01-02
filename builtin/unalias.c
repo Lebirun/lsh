@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include <mrsh/builtin.h>
+#include <lsh/builtin.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,6 +11,7 @@ static const char unalias_usage[] = "usage: unalias -a|alias-name...\n";
 
 static void delete_alias_iterator(const char *key, void *_value,
 		void *user_data) {
+	(void)_value;
 	free(mrsh_hashtable_del((struct mrsh_hashtable*)user_data, key));
 }
 

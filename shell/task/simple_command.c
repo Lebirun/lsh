@@ -2,9 +2,9 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <mrsh/ast.h>
-#include <mrsh/builtin.h>
-#include <mrsh/entry.h>
+#include <lsh/ast.h>
+#include <lsh/builtin.h>
+#include <lsh/entry.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,16 +16,14 @@
 #include "shell/task.h"
 
 static void populate_env_iterator(const char *key, void *_var, void *_) {
+	(void)_;
 	struct mrsh_variable *var = _var;
 	if ((var->attribs & MRSH_VAR_ATTRIB_EXPORT)) {
 		setenv(key, var->value, 1);
 	}
 }
 
-/**
- * Put the process into its job's process group. This has to be done both in the
- * parent and the child because of potential race conditions.
- */
+
 static struct mrsh_process *init_child(struct mrsh_context *ctx, pid_t pid) {
 	struct mrsh_process *proc = process_create(ctx->state, pid);
 	if (ctx->state->options & MRSH_OPT_MONITOR) {
@@ -43,7 +41,7 @@ static int run_process(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
 	struct mrsh_state *state = ctx->state;
 	struct mrsh_state_priv *priv = state_get_priv(state);
 
-	// The pipeline is responsible for creating the job
+	
 	assert(ctx->job != NULL);
 
 	char *path = expand_path(ctx->state, argv[0], true, false);
@@ -102,7 +100,7 @@ static int run_process(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
 
 		execv(path, argv);
 
-		// Something went wrong
+		
 		fprintf(stderr, "%s: %s\n", argv[0], strerror(errno));
 		exit(127);
 	}
@@ -144,8 +142,8 @@ static bool dup_and_save_fd(int fd, int redir_fd, struct saved_fd *saved) {
 
 static int run_builtin(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
 		int argc, char **argv) {
-	// Duplicate old FDs to be able to restore them later
-	// Zero-length VLAs are undefined behaviour
+	
+	
 	struct saved_fd fds[sc->io_redirects.len + 1];
 	for (size_t i = 0; i < sizeof(fds) / sizeof(fds[0]); ++i) {
 		fds[i].dup_fd = fds[i].redir_fd = -1;
@@ -166,16 +164,16 @@ static int run_builtin(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
 		}
 	}
 
-	// TODO: environment from assignements
+	
 
 	int ret = mrsh_run_builtin(ctx->state, argc, argv);
 
-	// In case stdout/stderr are pipes, we need to flush to ensure output lines
-	// aren't out-of-order
+	
+	
 	fflush(stdout);
 	fflush(stderr);
 
-	// Restore old FDs
+	
 	for (size_t i = 0; i < sizeof(fds) / sizeof(fds[0]); ++i) {
 		if (fds[i].dup_fd < 0) {
 			continue;
@@ -239,8 +237,8 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 	struct mrsh_state_priv *priv = state_get_priv(state);
 
 	if (sc->name == NULL) {
-		// Copy each assignment from the AST, because during expansion and
-		// substitution we'll mutate the tree
+		
+		
 		struct mrsh_array assignments = {0};
 		mrsh_array_reserve(&assignments, sc->assignments.len);
 		for (size_t i = 0; i < sc->assignments.len; ++i) {
@@ -267,8 +265,8 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 		return 0;
 	}
 
-	// Copy the command from the AST, because during expansion and substitution
-	// we'll mutate the tree
+	
+	
 	sc = copy_simple_command(sc);
 
 	struct mrsh_array args = {0};
@@ -310,7 +308,7 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 	}
 
 	char **argv = (char **)args.data;
-	int argc = args.len - 1; // argv is NULL-terminated
+	int argc = args.len - 1; 
 	const char *argv_0 = argv[0];
 
 	if ((state->options & MRSH_OPT_XTRACE)) {
@@ -328,8 +326,8 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 		mrsh_hashtable_get(&priv->functions, argv_0);
 	if (fn_def != NULL) {
 		push_frame(state, argc, (const char **)argv);
-		// fn_def may be free'd during run_command when overwritten with another
-		// function, so we need to copy it.
+		
+		
 		struct mrsh_command *body = mrsh_command_copy(fn_def->body);
 		ret = run_command(ctx, body);
 		mrsh_command_destroy(body);

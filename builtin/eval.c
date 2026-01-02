@@ -1,10 +1,10 @@
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
 #include <errno.h>
-#include <mrsh/buffer.h>
-#include <mrsh/builtin.h>
-#include <mrsh/parser.h>
-#include <mrsh/shell.h>
+#include <lsh/buffer.h>
+#include <lsh/builtin.h>
+#include <lsh/parser.h>
+#include <lsh/shell.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

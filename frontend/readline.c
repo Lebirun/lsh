@@ -1,7 +1,7 @@
-// readline/editline interactive line interface
+
 #define _POSIX_C_SOURCE 200809L
-#include <mrsh/parser.h>
-#include <mrsh/shell.h>
+#include <lsh/parser.h>
+#include <lsh/shell.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,9 +25,7 @@ static void rl_replace_line(const char *text,
 #endif
 
 static void sigint_handler(int n) {
-	/* Signal safety is done here on a best-effort basis. rl_redisplay is not
-	 * signal safe, but under these circumstances it's very likely that the
-	 * interrupted function will not be affected. */
+	
 	char newline = '\n';
 	(void)write(STDOUT_FILENO, &newline, 1);
 	rl_on_new_line();
@@ -56,7 +54,7 @@ void interactive_init(struct mrsh_state *state) {
 
 size_t interactive_next(struct mrsh_state *state,
 		char **line, const char *prompt) {
-	/* TODO: make SIGINT handling work with editline */
+	
 #if defined(HAVE_READLINE)
 	struct sigaction sa = { .sa_handler = sigint_handler }, old;
 	sigaction(SIGINT, &sa, &old);

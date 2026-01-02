@@ -2,8 +2,8 @@
 #include <assert.h>
 #include <errno.h>
 #include <fnmatch.h>
-#include <mrsh/buffer.h>
-#include <mrsh/parser.h>
+#include <lsh/buffer.h>
+#include <lsh/parser.h>
 #include <stdio.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -48,7 +48,7 @@ static bool naive_word_streq(struct mrsh_word *word, const char *str) {
 		return false;
 	}
 	struct mrsh_word_string *ws = mrsh_word_get_string(word);
-	return strcmp(ws->str, "trap") == 0;
+	return strcmp(ws->str, str) == 0;
 }
 
 static bool is_print_traps(struct mrsh_program *program) {
@@ -110,10 +110,10 @@ static int run_word_command(struct mrsh_context *ctx, struct mrsh_word **word_pt
 
 		init_job_child_process(ctx->state);
 
-		// When a subshell is entered, traps that are not being ignored shall
-		// be set to the default actions, except in the case of a command
-		// substitution containing only a single trap command, when the traps
-		// need not be altered.
+		
+		
+		
+		
 		if (!wc->program || !is_print_traps(wc->program)) {
 			reset_caught_traps(ctx->state);
 		}
@@ -139,7 +139,7 @@ static int run_word_command(struct mrsh_context *ctx, struct mrsh_word **word_pt
 	mrsh_buffer_append_char(&buf, '\0');
 	close(child_fd);
 
-	// Trim newlines at the end
+	
 	ssize_t i = buf.len - 2;
 	while (i >= 0 && buf.data[i] == '\n') {
 		buf.data[i] = '\0';
@@ -160,10 +160,10 @@ static const char *parameter_get_value(struct mrsh_state *state,
 	static char value[16];
 	char *end;
 	long lvalue = strtol(name, &end, 10);
-	// Special cases
+	
 	if (strcmp(name, "@") == 0 || strcmp(name, "*") == 0) {
-		// These are handled separately, because they evaluate to a word, not
-		// a raw string.
+		
+		
 		return NULL;
 	} else if (strcmp(name, "#") == 0) {
 		sprintf(value, "%d", state->frame->argc - 1);
@@ -187,7 +187,7 @@ static const char *parameter_get_value(struct mrsh_state *state,
 			sprintf(value, "%d", process->pid);
 			return value;
 		}
-		/* Standard is unclear on what to do in this case, mimic dash */
+		
 		return "";
 	} else if (end[0] == '\0' && end != name) {
 		if (lvalue >= state->frame->argc) {
@@ -195,7 +195,7 @@ static const char *parameter_get_value(struct mrsh_state *state,
 		}
 		return state->frame->argv[lvalue];
 	}
-	// User-set cases
+	
 	return mrsh_env_get(state, name, NULL);
 }
 
@@ -284,7 +284,7 @@ static int apply_parameter_cond_op(struct mrsh_context *ctx,
 	case MRSH_PARAM_NONE:
 		*result = value;
 		return 0;
-	case MRSH_PARAM_MINUS: // Use Default Values
+	case MRSH_PARAM_MINUS: 
 		if (value == NULL || (wp->colon && is_null_word(value))) {
 			mrsh_word_destroy(value);
 			*result = copy_word_or_null(wp->arg);
@@ -292,7 +292,7 @@ static int apply_parameter_cond_op(struct mrsh_context *ctx,
 			*result = value;
 		}
 		return 0;
-	case MRSH_PARAM_EQUAL: // Assign Default Values
+	case MRSH_PARAM_EQUAL: 
 		if (value == NULL || (wp->colon && is_null_word(value))) {
 			mrsh_word_destroy(value);
 			*result = copy_word_or_null(wp->arg);
@@ -307,7 +307,7 @@ static int apply_parameter_cond_op(struct mrsh_context *ctx,
 			*result = value;
 		}
 		return 0;
-	case MRSH_PARAM_QMARK: // Indicate Error if Null or Unset
+	case MRSH_PARAM_QMARK: 
 		if (value == NULL || (wp->colon && is_null_word(value))) {
 			mrsh_word_destroy(value);
 			char *err_msg;
@@ -325,13 +325,13 @@ static int apply_parameter_cond_op(struct mrsh_context *ctx,
 			fprintf(stderr, "%s: %s: %s\n", ctx->state->frame->argv[0],
 				wp->name, err_msg);
 			free(err_msg);
-			// TODO: make the shell exit if non-interactive
+			
 			return TASK_STATUS_ERROR;
 		} else {
 			*result = value;
 		}
 		return 0;
-	case MRSH_PARAM_PLUS: // Use Alternative Value
+	case MRSH_PARAM_PLUS: 
 		if (value == NULL || (wp->colon && is_null_word(value))) {
 			*result = create_word_string("");
 		} else {
@@ -340,7 +340,7 @@ static int apply_parameter_cond_op(struct mrsh_context *ctx,
 		mrsh_word_destroy(value);
 		return 0;
 	default:
-		abort(); // unreachable
+		abort(); 
 	}
 }
 
@@ -403,7 +403,7 @@ static int apply_parameter_str_op(struct mrsh_context *ctx,
 		struct mrsh_word_parameter *wp, const char *str,
 		struct mrsh_word **result) {
 	switch (wp->op) {
-	case MRSH_PARAM_LEADING_HASH: // String Length
+	case MRSH_PARAM_LEADING_HASH: 
 		if (str == NULL && (ctx->state->options & MRSH_OPT_NOUNSET)) {
 			*result = NULL;
 			return 0;
@@ -417,10 +417,10 @@ static int apply_parameter_str_op(struct mrsh_context *ctx,
 		snprintf(len_str, sizeof(len_str), "%d", len);
 		*result = create_word_string(len_str);
 		return 0;
-	case MRSH_PARAM_PERCENT: // Remove Smallest Suffix Pattern
-	case MRSH_PARAM_DPERCENT: // Remove Largest Suffix Pattern
-	case MRSH_PARAM_HASH: // Remove Smallest Prefix Pattern
-	case MRSH_PARAM_DHASH: // Remove Largest Prefix Pattern
+	case MRSH_PARAM_PERCENT: 
+	case MRSH_PARAM_DPERCENT: 
+	case MRSH_PARAM_HASH: 
+	case MRSH_PARAM_DHASH: 
 		if (str == NULL) {
 			*result = NULL;
 			return 0;
@@ -493,8 +493,8 @@ static int _run_word(struct mrsh_context *ctx, struct mrsh_word **word_ptr,
 		case MRSH_PARAM_PLUS:;
 			struct mrsh_word *value_word;
 			if (strcmp(wp->name, "@") == 0) {
-				// $@ expands to quoted fields only if it's inside double quotes
-				// TODO: error out if expansion is unspecified
+				
+				
 				value_word = expand_positional_params(ctx->state,
 					double_quoted);
 			} else if (strcmp(wp->name, "*") == 0) {
@@ -551,8 +551,8 @@ static int _run_word(struct mrsh_context *ctx, struct mrsh_word **word_ptr,
 	case MRSH_WORD_COMMAND:
 		return run_word_command(ctx, word_ptr);
 	case MRSH_WORD_ARITHMETIC:;
-		// For arithmetic words, we need to expand the arithmetic expression
-		// before parsing and evaluating it
+		
+		
 		struct mrsh_word_arithmetic *wa = mrsh_word_get_arithmetic(word);
 		ret = run_word(ctx, &wa->body);
 		if (ret < 0) {
@@ -568,7 +568,7 @@ static int _run_word(struct mrsh_context *ctx, struct mrsh_word **word_ptr,
 			struct mrsh_position err_pos;
 			const char *err_msg = mrsh_parser_error(parser, &err_pos);
 			if (err_msg != NULL) {
-				// TODO: improve error line/column
+				
 				fprintf(stderr, "%s (arithmetic %d:%d): %s\n",
 					ctx->state->frame->argv[0], err_pos.line,
 					err_pos.column, err_msg);
@@ -616,21 +616,21 @@ static int _run_word(struct mrsh_context *ctx, struct mrsh_word **word_ptr,
 			}
 
 			if (wl->double_quoted && is_at_sign) {
-				// Fucking $@ needs special handling: we need to extract the
-				// fields it expands to outside of the double quotes
+				
+				
 				mrsh_array_add(&at_sign_words, *child_ptr);
 			}
 		}
 
 		if (at_sign_words.len > 0) {
-			// We need to put $@ expansions outside of the double quotes.
-			// Disclaimer: this is a PITA.
+			
+			
 			struct mrsh_array quoted = {0};
 			struct mrsh_array unquoted = {0};
 			size_t at_sign_idx = 0;
 			for (size_t i = 0; i < wl->children.len; i++) {
 				struct mrsh_word *child = wl->children.data[i];
-				wl->children.data[i] = NULL; // steal the child
+				wl->children.data[i] = NULL; 
 				if (at_sign_idx >= at_sign_words.len ||
 						child != at_sign_words.data[at_sign_idx]) {
 					mrsh_array_add(&quoted, child);
@@ -641,7 +641,7 @@ static int _run_word(struct mrsh_context *ctx, struct mrsh_word **word_ptr,
 					struct mrsh_word_list *quoted_wl =
 						mrsh_word_list_create(&quoted, true);
 					mrsh_array_add(&unquoted, &quoted_wl->word);
-					// `unquoted` has been stolen by mrsh_word_list_create
+					
 					quoted = (struct mrsh_array){0};
 				}
 

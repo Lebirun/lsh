@@ -1,5 +1,5 @@
 #include <assert.h>
-#include <mrsh/shell.h>
+#include <lsh/shell.h>
 #include <stdlib.h>
 
 static bool run_variable(struct mrsh_state *state, const char *name, long *val,
@@ -11,7 +11,7 @@ static bool run_variable(struct mrsh_state *state, const char *name, long *val,
 					state->frame->argv[0], name);
 			return false;
 		}
-		*val = 0; // POSIX is not clear what to do in this case
+		*val = 0; 
 	} else {
 		char *end;
 		*val = strtod(str, &end);
@@ -99,7 +99,7 @@ static bool run_arithm_binop(struct mrsh_state *state,
 		*result = left || right;
 		return true;
 	}
-	abort(); // Unknown binary arithmetic operation
+	abort(); 
 }
 
 static bool run_arithm_unop(struct mrsh_state *state,
@@ -110,7 +110,7 @@ static bool run_arithm_unop(struct mrsh_state *state,
 	}
 	switch (unop->type) {
 	case MRSH_ARITHM_UNOP_PLUS:;
-		/* no-op */
+		
 		return true;
 	case MRSH_ARITHM_UNOP_MINUS:;
 		*result = -val;
@@ -122,7 +122,7 @@ static bool run_arithm_unop(struct mrsh_state *state,
 		*result = !val;
 		return true;
 	}
-	abort(); // Unknown unary arithmetic operation
+	abort(); 
 }
 
 static bool run_arithm_cond(struct mrsh_state *state,

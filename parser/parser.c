@@ -2,7 +2,7 @@
 #include <assert.h>
 #include <ctype.h>
 #include <errno.h>
-#include <mrsh/buffer.h>
+#include <lsh/buffer.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -13,7 +13,7 @@
 
 #define READ_SIZE 4096
 
-// Keep sorted from the longest to the shortest
+
 const struct symbol operators[] = {
 	{ DLESSDASH, "<<-" },
 	{ AND_IF, "&&" },
@@ -117,19 +117,24 @@ static ssize_t parser_peek_buffer(struct mrsh_parser *parser, size_t size) {
 	assert(parser->in_buf != NULL);
 
 	size_t n_read = parser->in_buf->len;
+	if (n_read > size) {
+		n_read = size;
+	}
 	if (n_read == 0) {
 		return 0;
 	}
 
-	if (parser->buf.len == 0) {
-		// Move data from one buffer to the other
+	if (parser->buf.len == 0 && n_read == parser->in_buf->len) {
 		mrsh_buffer_finish(&parser->buf);
 		memcpy(&parser->buf, parser->in_buf, sizeof(struct mrsh_buffer));
 		memset(parser->in_buf, 0, sizeof(struct mrsh_buffer));
-	} else {
-		mrsh_buffer_append(&parser->buf, parser->in_buf->data, n_read);
-		parser->in_buf->len = 0;
+		return n_read;
 	}
+
+	mrsh_buffer_append(&parser->buf, parser->in_buf->data, n_read);
+	memmove(parser->in_buf->data, parser->in_buf->data + n_read,
+		parser->in_buf->len - n_read);
+	parser->in_buf->len -= n_read;
 
 	return n_read;
 }
@@ -149,7 +154,7 @@ size_t parser_peek(struct mrsh_parser *parser, char *buf, size_t size) {
 
 		if (n_read < 0) {
 			parser_set_error(parser, "failed to read");
-			return 0; // TODO: better error handling
+			return 0; 
 		}
 
 		if ((size_t)n_read < n_more) {
@@ -249,7 +254,7 @@ void parser_begin(struct mrsh_parser *parser) {
 	parser->continuation_line = false;
 }
 
-// See section 2.3 Token Recognition
+
 static void next_symbol(struct mrsh_parser *parser) {
 	parser->has_sym = true;
 
@@ -336,7 +341,7 @@ bool newline(struct mrsh_parser *parser) {
 
 void linebreak(struct mrsh_parser *parser) {
 	while (newline(parser)) {
-		// This space is intentionally left blank
+		
 	}
 }
 

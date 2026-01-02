@@ -1,6 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
-#include <mrsh/buffer.h>
+#include <lsh/buffer.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -586,7 +586,7 @@ void mrsh_node_for_each(struct mrsh_node *node,
 				mrsh_node_for_each(&sc->name->node, iterator, user_data);
 			}
 			node_array_for_each(&sc->arguments, iterator, user_data);
-			// TODO: io_redirects, assignments
+			
 			return;
 		case MRSH_BRACE_GROUP:;
 			struct mrsh_brace_group *bg = mrsh_command_get_brace_group(cmd);
@@ -617,7 +617,7 @@ void mrsh_node_for_each(struct mrsh_node *node,
 		case MRSH_CASE_CLAUSE:;
 			struct mrsh_case_clause *cc = mrsh_command_get_case_clause(cmd);
 			mrsh_node_for_each(&cc->word->node, iterator, user_data);
-			// TODO: items
+			
 			return;
 		case MRSH_FUNCTION_DEFINITION:;
 			struct mrsh_function_definition *fn =
@@ -699,7 +699,7 @@ void mrsh_word_range(struct mrsh_word *word, struct mrsh_position *begin,
 		*end = wc->range.end;
 		return;
 	case MRSH_WORD_ARITHMETIC:
-		abort(); // TODO
+		abort(); 
 	case MRSH_WORD_LIST:;
 		struct mrsh_word_list *wl = mrsh_word_get_list(word);
 		if (wl->children.len == 0) {
@@ -739,7 +739,7 @@ void mrsh_command_range(struct mrsh_command *cmd, struct mrsh_position *begin,
 			assert(sc->assignments.len > 0);
 			struct mrsh_assignment *first = sc->assignments.data[0];
 			*begin = first->name_range.begin;
-			*end = *begin; // That's a lie, but it'll be fixed by the code below
+			*end = *begin; 
 		}
 
 		struct mrsh_position maybe_end;
@@ -902,7 +902,7 @@ static void node_format(struct mrsh_node *node, struct mrsh_buffer *buf) {
 				mrsh_buffer_append_char(buf, ' ');
 			}
 			node_array_format(&sc->arguments, " ", buf);
-			// TODO: io_redirects, assignments
+			
 			return;
 		case MRSH_BRACE_GROUP:;
 			struct mrsh_brace_group *bg = mrsh_command_get_brace_group(cmd);
@@ -923,15 +923,15 @@ static void node_format(struct mrsh_node *node, struct mrsh_buffer *buf) {
 			buffer_append_str(buf, "then ");
 			node_array_format(&ic->body, " ", buf);
 			if (ic->else_part != NULL) {
-				// TODO: elif
+				
 				buffer_append_str(buf, "else ");
 				node_format(&ic->else_part->node, buf);
 			}
 			buffer_append_str(buf, "fi");
 			return;
 		case MRSH_FOR_CLAUSE:;
-			//struct mrsh_for_clause *fc = mrsh_command_get_for_clause(cmd);
-			// TODO
+			
+			
 			return;
 		case MRSH_LOOP_CLAUSE:;
 			struct mrsh_loop_clause *lc = mrsh_command_get_loop_clause(cmd);
@@ -943,8 +943,8 @@ static void node_format(struct mrsh_node *node, struct mrsh_buffer *buf) {
 			buffer_append_str(buf, "done");
 			return;
 		case MRSH_CASE_CLAUSE:;
-			//struct mrsh_case_clause *cc = mrsh_command_get_case_clause(cmd);
-			// TODO
+			
+			
 			return;
 		case MRSH_FUNCTION_DEFINITION:;
 			struct mrsh_function_definition *fn =
@@ -952,12 +952,12 @@ static void node_format(struct mrsh_node *node, struct mrsh_buffer *buf) {
 			buffer_append_str(buf, fn->name);
 			buffer_append_str(buf, "()");
 			node_format(&fn->body->node, buf);
-			// TODO: io-redirect
+			
 			return;
 		}
 		abort();
 	case MRSH_NODE_WORD:;
-		// TODO: quoting
+		
 		struct mrsh_word *word = mrsh_node_get_word(node);
 		switch (word->type) {
 		case MRSH_WORD_STRING:;

@@ -1,6 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
-#include <mrsh/shell.h>
+#include <lsh/shell.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,7 +15,7 @@ static const char cd_usage[] = "usage: cd [-L|-P] [-|directory]\n";
 static int cd(struct mrsh_state *state, const char *path) {
 	const char *oldPWD = mrsh_env_get(state, "PWD", NULL);
 	if (chdir(path) != 0) {
-		// TODO make better error messages
+		
 		fprintf(stderr, "cd: %s\n", strerror(errno));
 		return 1;
 	}
@@ -43,7 +43,7 @@ int builtin_cd(struct mrsh_state *state, int argc, char *argv[]) {
 		switch (opt) {
 		case 'L':
 		case 'P':
-			// TODO implement `-L` and `-P`
+			
 			fprintf(stderr, "cd: `-L` and `-P` not yet implemented\n");
 			return 1;
 		default:
@@ -64,9 +64,9 @@ int builtin_cd(struct mrsh_state *state, int argc, char *argv[]) {
 	}
 
 	char *curpath = argv[_mrsh_optind];
-	// `cd -`
+	
 	if (strcmp(curpath, "-") == 0) {
-		// This case is special as we print `pwd` at the end
+		
 		const char *oldpwd = mrsh_env_get(state, "OLDPWD", NULL);
 		const char *pwd = mrsh_env_get(state, "PWD", NULL);
 		if (!pwd) {
@@ -88,7 +88,7 @@ int builtin_cd(struct mrsh_state *state, int argc, char *argv[]) {
 		free(_pwd);
 		return 0;
 	}
-	// $CDPATH
+	
 	if (curpath[0] != '/' && strncmp(curpath, "./", 2) != 0 &&
 			strncmp(curpath, "../", 3) != 0) {
 		const char *_cdpath = mrsh_env_get(state, "CDPATH", NULL);
@@ -105,7 +105,7 @@ int builtin_cd(struct mrsh_state *state, int argc, char *argv[]) {
 				++next;
 			}
 			if (c[0] == '\0') {
-				// path is empty
+				
 				c = ".";
 				slash = NULL;
 			}

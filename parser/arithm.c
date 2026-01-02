@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <ctype.h>
 #include <errno.h>
-#include <mrsh/arithm.h>
+#include <lsh/arithm.h>
 #include <stdlib.h>
 #include <string.h>
 #include "parser.h"
@@ -24,7 +24,7 @@ static bool parse_whitespace(struct mrsh_parser *parser) {
 
 static inline void consume_whitespace(struct mrsh_parser *parser) {
 	while (parse_whitespace(parser)) {
-		// This space is intentionally left blank
+		
 	}
 }
 
@@ -59,7 +59,7 @@ static size_t peek_literal(struct mrsh_parser *parser) {
 		parser_peek(parser, NULL, i + 1);
 
 		char c = parser->buf.data[i];
-		// TODO: 0x, 0b prefixes
+		
 		if (!isdigit(c)) {
 			break;
 		}
@@ -144,8 +144,8 @@ static struct mrsh_arithm_expr *paren(struct mrsh_parser *parser) {
 
 	consume_whitespace(parser);
 	struct mrsh_arithm_expr *expr = arithm_expr(parser);
-	// consume_whitespace() is not needed here, since the call to arithm_expr()
-	// consumes the trailing whitespace.
+	
+	
 
 	if (!expect_char(parser, ')')) {
 		mrsh_arithm_expr_destroy(expr);
@@ -185,7 +185,7 @@ static struct mrsh_arithm_expr *factor(struct mrsh_parser *parser) {
 		return NULL;
 	}
 
-	/* This loop ensures we parse factors as left-assossiative */
+	
 	while (true) {
 		consume_whitespace(parser);
 		enum mrsh_arithm_binop_type type;
@@ -200,8 +200,7 @@ static struct mrsh_arithm_expr *factor(struct mrsh_parser *parser) {
 		}
 		consume_whitespace(parser);
 
-		/* Instead of calling ourselves recursively, we call term for
-		 * left-associativity */
+		
 		struct mrsh_arithm_expr *right = term(parser);
 		if (right == NULL) {
 			parser_set_error(parser, "expected a term after *, / or % operator");
@@ -220,10 +219,10 @@ static struct mrsh_arithm_expr *addend(struct mrsh_parser *parser) {
 		return NULL;
 	}
 
-	/* This loop ensures we parse addends as left-assossiative */
+	
 	while (true) {
-		// consume_whitespace() is not needed here, since the call to factor()
-		// consumes trailing whitespace.
+		
+		
 		enum mrsh_arithm_binop_type type;
 		if (parse_char(parser, '+')) {
 			type = MRSH_ARITHM_BINOP_PLUS;
@@ -234,8 +233,7 @@ static struct mrsh_arithm_expr *addend(struct mrsh_parser *parser) {
 		}
 		consume_whitespace(parser);
 
-		/* Instead of calling ourselves recursively, we call factor for
-		 * left-associativity */
+		
 		struct mrsh_arithm_expr *right = factor(parser);
 		if (right == NULL) {
 			parser_set_error(parser, "expected a factor after + or - operator");
@@ -254,8 +252,8 @@ static struct mrsh_arithm_expr *shift(struct mrsh_parser *parser) {
 		return NULL;
 	}
 
-	// consume_whitespace() is not needed here, since the call to addend()
-	// consumes the trailing whitespace.
+	
+	
 	enum mrsh_arithm_binop_type type;
 	if (parse_str(parser, "<<")) {
 		type = MRSH_ARITHM_BINOP_DLESS;
@@ -345,7 +343,7 @@ static bool parse_binop(struct mrsh_parser *parser, const char *str) {
 		}
 	}
 
-	// Make sure we don't parse "&&" as "&"
+	
 	parser_peek(parser, NULL, len + 1);
 	switch (parser->buf.data[len]) {
 	case '|':
@@ -487,13 +485,13 @@ static struct mrsh_arithm_expr *assignment(struct mrsh_parser *parser) {
 	} else {
 		return NULL;
 	}
-	// offset is now the offset till the end of the operator
+	
 
 	char *name = malloc(name_len + 1);
 	parser_read(parser, name, name_len);
 	name[name_len] = '\0';
 
-	parser_read(parser, NULL, offset - name_len); // operator
+	parser_read(parser, NULL, offset - name_len); 
 
 	struct mrsh_arithm_expr *value = arithm_expr(parser);
 	if (value == NULL) {

@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
-#include <mrsh/builtin.h>
-#include <mrsh/shell.h>
+#include <lsh/builtin.h>
+#include <lsh/shell.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -135,7 +135,7 @@ static int set(struct mrsh_state *state, int argc, char *argv[],
 		case 'o':
 			if (i + 1 == argc) {
 				print_options(state);
-				goto out; // we must populate state->argv
+				goto out; 
 			}
 			option = find_long_option(argv[i + 1]);
 			if (!option) {
@@ -205,7 +205,7 @@ static int set(struct mrsh_state *state, int argc, char *argv[],
 	} else
 out:
 	  if (init_args != NULL) {
-		// No args given, but we need to initialize state->argv
+		
 		state->frame->argc = 1;
 		state->frame->argv = argv_dup(strdup(argv[0]), 1, argv);
 	}

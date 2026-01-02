@@ -3,7 +3,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <fnmatch.h>
-#include <mrsh/ast.h>
+#include <lsh/ast.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,7 +25,7 @@ static int run_subshell(struct mrsh_context *ctx, struct mrsh_array *array) {
 		reset_caught_traps(ctx->state);
 
 		if (!(ctx->state->options & MRSH_OPT_MONITOR)) {
-			// If job control is disabled, stdin is /dev/null
+			
 			int fd = open("/dev/null", O_CLOEXEC | O_RDONLY);
 			if (fd < 0) {
 				fprintf(stderr, "failed to open /dev/null: %s\n",
@@ -107,7 +107,7 @@ static int run_loop_clause(struct mrsh_context *ctx, struct mrsh_loop_clause *lc
 
 interrupt:
 		if (frame_priv->nloops < loop_num) {
-			loop_ret = TASK_STATUS_INTERRUPTED; // break to parent loop
+			loop_ret = TASK_STATUS_INTERRUPTED; 
 			break;
 		}
 		switch (frame_priv->branch_control) {
@@ -165,7 +165,7 @@ static int run_for_clause(struct mrsh_context *ctx, struct mrsh_for_clause *fc) 
 
 interrupt:
 		if (frame_priv->nloops < loop_num) {
-			loop_ret = TASK_STATUS_INTERRUPTED; // break to parent loop
+			loop_ret = TASK_STATUS_INTERRUPTED; 
 			break;
 		}
 		bool break_loop = false;
@@ -210,7 +210,7 @@ static int run_case_clause(struct mrsh_context *ctx, struct mrsh_case_clause *cc
 
 		bool selected = false;
 		for (size_t j = 0; j < ci->patterns.len; ++j) {
-			// TODO: this mutates the AST
+			
 			struct mrsh_word **word_ptr =
 				(struct mrsh_word **)&ci->patterns.data[j];
 			expand_tilde(ctx->state, word_ptr, false);
@@ -311,10 +311,7 @@ int run_and_or_list(struct mrsh_context *ctx, struct mrsh_and_or_list *and_or_li
 	abort();
 }
 
-/**
- * Put the process into its job's process group. This has to be done both in the
- * parent and the child because of potential race conditions.
- */
+
 static struct mrsh_process *init_async_child(struct mrsh_context *ctx, pid_t pid) {
 	struct mrsh_process *proc = process_create(ctx->state, pid);
 
@@ -344,7 +341,7 @@ int run_command_list_array(struct mrsh_context *ctx, struct mrsh_array *array) {
 				perror("fork");
 				return TASK_STATUS_ERROR;
 			} else if (pid == 0) {
-				ctx = NULL; // Use child_ctx instead
+				ctx = NULL; 
 				priv->child = true;
 
 				init_async_child(&child_ctx, getpid());
@@ -353,7 +350,7 @@ int run_command_list_array(struct mrsh_context *ctx, struct mrsh_array *array) {
 				}
 
 				if (!(state->options & MRSH_OPT_MONITOR)) {
-					// If job control is disabled, stdin is /dev/null
+					
 					int fd = open("/dev/null", O_CLOEXEC | O_RDONLY);
 					if (fd < 0) {
 						fprintf(stderr, "failed to open /dev/null: %s\n",

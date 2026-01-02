@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
 #include <ctype.h>
-#include <mrsh/buffer.h>
+#include <lsh/buffer.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -48,9 +48,9 @@ static struct mrsh_word *single_quotes(struct mrsh_parser *parser) {
 }
 
 size_t peek_name(struct mrsh_parser *parser, bool in_braces) {
-	// In the shell command language, a word consisting solely of underscores,
-	// digits, and alphabetics from the portable character set. The first
-	// character of a name is not a digit.
+	
+	
+	
 
 	if (!symbol(parser, TOKEN)) {
 		return false;
@@ -93,7 +93,7 @@ size_t peek_word(struct mrsh_parser *parser, char end) {
 		case '`':
 		case '\'':
 		case '"':
-		case '\\': // TODO: allow backslash in words
+		case '\\': 
 			return 0;
 		}
 
@@ -126,7 +126,7 @@ bool token(struct mrsh_parser *parser, const char *str,
 		if (len != word_len || strncmp(parser->buf.data, str, word_len) != 0) {
 			return false;
 		}
-		// assert(isalpha(str[i]));
+		
 
 		parser_read(parser, NULL, len);
 	}
@@ -197,7 +197,7 @@ static struct mrsh_word *word_list(struct mrsh_parser *parser, char end,
 			mrsh_buffer_append_char(&buf, parser_read_char(parser));
 		}
 		if (buf.len == 0) {
-			break; // word() ended on a non-blank char, stop here
+			break; 
 		}
 		mrsh_buffer_append_char(&buf, '\0');
 		struct mrsh_word_string *ws =
@@ -249,13 +249,13 @@ static bool expect_parameter_op(struct mrsh_parser *parser,
 		return true;
 	}
 
-	// Colon can only be used with value operations
+	
 	if (*colon) {
 		parser_set_error(parser, "expected a parameter operation");
 		return false;
 	}
 
-	// Substring processing operations
+	
 	char c_next = parser_peek_char(parser);
 	bool is_double = c == c_next;
 	switch (c) {
@@ -337,8 +337,8 @@ static struct mrsh_word_command *expect_word_command(
 	assert(symbol(parser, TOKEN));
 	consume_symbol(parser);
 
-	// Alias substitution is not allowed inside command substitution, see
-	// section 2.2.3
+	
+	
 	mrsh_parser_alias_func alias = parser->alias;
 	parser->alias = NULL;
 
@@ -388,7 +388,7 @@ static struct mrsh_word_arithmetic *expect_word_arithmetic(
 	return mrsh_word_arithmetic_create(body);
 }
 
-// Expect parameter expansion or command substitution
+
 struct mrsh_word *expect_dollar(struct mrsh_parser *parser) {
 	struct mrsh_position dollar_pos = parser->pos;
 	char c = parser_read_char(parser);
@@ -397,15 +397,15 @@ struct mrsh_word *expect_dollar(struct mrsh_parser *parser) {
 	struct mrsh_word_parameter *wp;
 	c = parser_peek_char(parser);
 	switch (c) {
-	case '{': // Parameter expansion in the form `${expression}`
+	case '{': 
 		wp = expect_parameter_expression(parser);
 		if (wp == NULL) {
 			return NULL;
 		}
 		wp->dollar_pos = dollar_pos;
 		return &wp->word;
-	// Command substitution in the form `$(command)` or arithmetic expansion in
-	// the form `$((expression))`
+	
+	
 	case '(':;
 		char next[2];
 		parser_peek(parser, next, sizeof(next));
@@ -414,17 +414,17 @@ struct mrsh_word *expect_dollar(struct mrsh_parser *parser) {
 			if (wa == NULL) {
 				return NULL;
 			}
-			// TODO: store dollar_pos in wa
+			
 			return &wa->word;
 		} else {
 			struct mrsh_word_command *wc = expect_word_command(parser);
 			if (wc == NULL) {
 				return NULL;
 			}
-			// TODO: store dollar_pos in wc
+			
 			return &wc->word;
 		}
-	default:; // Parameter expansion in the form `$parameter`
+	default:; 
 		size_t name_len = peek_name(parser, false);
 		if (name_len == 0) {
 			bool ok = false;
@@ -444,8 +444,8 @@ struct mrsh_word *expect_dollar(struct mrsh_parser *parser) {
 			if (ok) {
 				name_len = 1;
 			} else {
-				// 2.6. If an unquoted '$' is followed by a character that is
-				// not one of the following […] the result is unspecified.
+				
+				
 				parser_set_error(parser, "invalid parameter name");
 				return NULL;
 			}
@@ -483,7 +483,7 @@ struct mrsh_word *back_quotes(struct mrsh_parser *parser) {
 			break;
 		}
 		if (c == '\\') {
-			// Quoted backslash
+			
 			char next[2];
 			parser_peek(parser, next, sizeof(next));
 			switch (next[1]) {
@@ -512,7 +512,7 @@ struct mrsh_word *back_quotes(struct mrsh_parser *parser) {
 	struct mrsh_program *prog = mrsh_parse_program(subparser);
 	const char *err_msg = mrsh_parser_error(subparser, NULL);
 	if (err_msg != NULL) {
-		// TODO: how should we handle subparser error position?
+		
 		parser_set_error(parser, err_msg);
 		mrsh_program_destroy(prog);
 		goto error;
@@ -532,10 +532,7 @@ error:
 	return NULL;
 }
 
-/**
- * Append a new string word to `children` with the contents of `buf`, and reset
- * `buf`.
- */
+
 static void push_buffer_word_string(struct mrsh_parser *parser,
 		struct mrsh_array *children, struct mrsh_buffer *buf,
 		struct mrsh_position *child_begin) {
@@ -603,7 +600,7 @@ static struct mrsh_word *double_quotes(struct mrsh_parser *parser) {
 		}
 
 		if (c == '\\') {
-			// Quoted backslash
+			
 			char next[2];
 			parser_peek(parser, next, sizeof(next));
 			switch (next[1]) {
@@ -617,7 +614,7 @@ static struct mrsh_word *double_quotes(struct mrsh_parser *parser) {
 			}
 
 			if (next[1] == '\n') {
-				parser_read_char(parser); // read backslash
+				parser_read_char(parser); 
 				read_continuation_line(parser);
 				continue;
 			}
@@ -680,7 +677,7 @@ struct mrsh_word *word(struct mrsh_parser *parser, char end) {
 			continue;
 		}
 
-		// Quoting
+		
 		if (c == '\'') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
 			struct mrsh_word *t = single_quotes(parser);
@@ -701,11 +698,11 @@ struct mrsh_word *word(struct mrsh_parser *parser, char end) {
 		}
 
 		if (c == '\\') {
-			// Unquoted backslash
+			
 			parser_read_char(parser);
 			c = parser_peek_char(parser);
 			if (c == '\n') {
-				// Continuation line
+				
 				read_continuation_line(parser);
 				continue;
 			}
@@ -724,7 +721,7 @@ struct mrsh_word *word(struct mrsh_parser *parser, char end) {
 
 	if (children.len == 1) {
 		struct mrsh_word *word = children.data[0];
-		mrsh_array_finish(&children); // TODO: don't allocate this array
+		mrsh_array_finish(&children); 
 		return word;
 	} else {
 		struct mrsh_word_list *wl = mrsh_word_list_create(&children, false);
@@ -732,15 +729,16 @@ struct mrsh_word *word(struct mrsh_parser *parser, char end) {
 	}
 }
 
-/* TODO remove end parameter when no *_word function takes it */
+
 struct mrsh_word *arithmetic_word(struct mrsh_parser *parser, char end) {
+	(void)end;
 	char next[3] = {0};
 	char c = parser_peek_char(parser);
 	if (c == ')') {
 		parser_peek(parser, next, sizeof(*next) * 2);
-		// If arith_nested_parens != 0, we might be closing an expr.
-		// E.g. $(((1+1 )))
-		//              ^
+		
+		
+		
 		if (!strcmp(next, "))") && parser->arith_nested_parens == 0) {
 			return NULL;
 		}
@@ -783,7 +781,7 @@ struct mrsh_word *arithmetic_word(struct mrsh_parser *parser, char end) {
 			continue;
 		}
 
-		// Quoting
+		
 		if (c == '\'') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
 			struct mrsh_word *t = single_quotes(parser);
@@ -804,11 +802,11 @@ struct mrsh_word *arithmetic_word(struct mrsh_parser *parser, char end) {
 		}
 
 		if (c == '\\') {
-			// Unquoted backslash
+			
 			parser_read_char(parser);
 			c = parser_peek_char(parser);
 			if (c == '\n') {
-				// Continuation line
+				
 				read_continuation_line(parser);
 				continue;
 			}
@@ -840,7 +838,7 @@ struct mrsh_word *arithmetic_word(struct mrsh_parser *parser, char end) {
 
 	if (children.len == 1) {
 		struct mrsh_word *word = children.data[0];
-		mrsh_array_finish(&children); // TODO: don't allocate this array
+		mrsh_array_finish(&children); 
 		return word;
 	} else {
 		struct mrsh_word_list *wl = mrsh_word_list_create(&children, false);
@@ -848,9 +846,7 @@ struct mrsh_word *arithmetic_word(struct mrsh_parser *parser, char end) {
 	}
 }
 
-/**
- * Parses a word, only recognizing parameter expansion. Quoting and operators
- * are ignored. */
+
 struct mrsh_word *parameter_expansion_word(struct mrsh_parser *parser) {
 	struct mrsh_array children = {0};
 	struct mrsh_buffer buf = {0};
@@ -887,11 +883,11 @@ struct mrsh_word *parameter_expansion_word(struct mrsh_parser *parser) {
 		}
 
 		if (c == '\\') {
-			// Unquoted backslash
+			
 			parser_read_char(parser);
 			c = parser_peek_char(parser);
 			if (c == '\n') {
-				// Continuation line
+				
 				read_continuation_line(parser);
 				continue;
 			}
@@ -908,7 +904,7 @@ struct mrsh_word *parameter_expansion_word(struct mrsh_parser *parser) {
 
 	if (children.len == 1) {
 		struct mrsh_word *word = children.data[0];
-		mrsh_array_finish(&children); // TODO: don't allocate this array
+		mrsh_array_finish(&children); 
 		return word;
 	} else {
 		struct mrsh_word_list *wl = mrsh_word_list_create(&children, false);

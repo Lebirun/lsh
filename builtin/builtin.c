@@ -1,5 +1,5 @@
 #include <assert.h>
-#include <mrsh/builtin.h>
+#include <lsh/builtin.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,7 +14,7 @@ struct builtin {
 };
 
 static const struct builtin builtins[] = {
-	// Keep alpha sorted
+	
 	{ ".", builtin_dot, true },
 	{ ":", builtin_colon, true },
 	{ "alias", builtin_alias, false },
@@ -28,13 +28,13 @@ static const struct builtin builtins[] = {
 	{ "exit", builtin_exit, true },
 	{ "export", builtin_export, true },
 	{ "false", builtin_false, false },
-//	{ "fc", builtin_fc, false },
+
 	{ "fg", builtin_fg, false },
 	{ "getopts", builtin_getopts, false },
 	{ "hash", builtin_hash, false },
 	{ "jobs", builtin_jobs, false },
-//	{ "kill", builtin_kill, false },
-//	{ "newgrp", builtin_newgrp, false },
+
+
 	{ "pwd", builtin_pwd, false },
 	{ "read", builtin_read, false },
 	{ "readonly", builtin_export, true },
@@ -52,7 +52,7 @@ static const struct builtin builtins[] = {
 	{ "wait", builtin_wait, false },
 };
 
-// The following commands are explicitly unspecified by POSIX
+
 static const char *unspecified_names[] = {
 	"alloc", "autoload", "bind", "bindkey", "builtin", "bye", "caller", "cap",
 	"chdir", "clone", "comparguments", "compcall", "compctl", "compdescribe",

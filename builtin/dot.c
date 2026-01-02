@@ -2,9 +2,9 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <mrsh/builtin.h>
-#include <mrsh/parser.h>
-#include <mrsh/shell.h>
+#include <lsh/builtin.h>
+#include <lsh/parser.h>
+#include <lsh/shell.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>

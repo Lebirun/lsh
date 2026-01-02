@@ -10,15 +10,7 @@ enum mrsh_arithm_expr_type {
 	MRSH_ARITHM_ASSIGN,
 };
 
-/**
- * An aritmetic expression. One of:
- * - A literal
- * - A variable
- * - An unary operation
- * - A binary operation
- * - A condition
- * - An assignment
- */
+
 struct mrsh_arithm_expr {
 	enum mrsh_arithm_expr_type type;
 };

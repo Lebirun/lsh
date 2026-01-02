@@ -1,7 +1,7 @@
-#define _XOPEN_SOURCE 1 // for SIGPOLL and SIGVTALRM
+#define _XOPEN_SOURCE 1 
 #include <assert.h>
-#include <mrsh/parser.h>
-#include <mrsh/shell.h>
+#include <lsh/parser.h>
+#include <lsh/shell.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,8 +36,8 @@ static const char *sig_names[] = {
 	[SIGTTOU] = "TTOU",
 	[SIGUSR1] = "USR1",
 	[SIGUSR2] = "USR2",
-	// Some BSDs have decided against implementing SIGPOLL for functional and
-	// security reasons
+	
+	
 #ifdef SIGPOLL
 	[SIGPOLL] = "POLL",
 #endif
@@ -64,8 +64,8 @@ static int parse_sig(const char *str) {
 		return 0;
 	}
 
-	// XSI-conformant systems need to recognize a few more numeric signal
-	// numbers
+	
+	
 	if (strcmp(str, "1") == 0) {
 		return SIGHUP;
 	} else if (strcmp(str, "2") == 0) {

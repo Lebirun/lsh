@@ -1,6 +1,6 @@
 #include <assert.h>
-#include <mrsh/arithm.h>
-#include <mrsh/ast.h>
+#include <lsh/arithm.h>
+#include <lsh/ast.h>
 #include <stdlib.h>
 
 void mrsh_arithm_expr_destroy(struct mrsh_arithm_expr *expr) {

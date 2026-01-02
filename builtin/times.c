@@ -1,5 +1,5 @@
 #include <errno.h>
-#include <mrsh/builtin.h>
+#include <lsh/builtin.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +10,8 @@
 static const char times_usage[] = "usage: times\n";
 
 int builtin_times(struct mrsh_state *state, int argc, char *argv[]) {
+	(void)state;
+	(void)argv;
 	if (argc > 1) {
 		fprintf(stderr, times_usage);
 		return 1;

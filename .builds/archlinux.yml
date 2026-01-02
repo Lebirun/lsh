@@ -4,23 +4,23 @@ packages:
   - meson
   - readline
 sources:
-  - https://git.sr.ht/~emersion/mrsh
+  - https:
 tasks:
   - setup: |
-      cd mrsh
+      cd lsh
       meson build -Db_sanitize=address,undefined -Dauto_features=enabled
   - build: |
-      cd mrsh
+      cd lsh
       ninja -C build
   - test: |
-      cd mrsh
+      cd lsh
       ninja -C build test
   - build-release: |
-      cd mrsh
+      cd lsh
       meson configure build --buildtype release
       ninja -C build
   - build-minimal: |
-      cd mrsh
+      cd lsh
       meson configure build -Dauto_features=disabled
       ninja -C build
 triggers:

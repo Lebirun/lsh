@@ -2,7 +2,7 @@
 #include <errno.h>
 #include <inttypes.h>
 #include <limits.h>
-#include <mrsh/shell.h>
+#include <lsh/shell.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,12 +14,11 @@
 static const char ulimit_usage[] = "usage: ulimit [-f] [blocks]\n";
 
 int builtin_ulimit(struct mrsh_state *state, int argc, char *argv[]) {
+	(void)state;
 	_mrsh_optind = 0;
 	int opt;
 	while ((opt = _mrsh_getopt(argc, argv, ":f")) != -1) {
-		if (opt == 'f') {
-			// Nothing here
-		} else {
+		if (opt != 'f') {
 			fprintf(stderr, "%s", ulimit_usage);
 			return 1;
 		}

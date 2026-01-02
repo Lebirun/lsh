@@ -1,5 +1,5 @@
 #include <assert.h>
-#include <mrsh/array.h>
+#include <lsh/array.h>
 #include <stdlib.h>
 
 #define INITIAL_SIZE 8

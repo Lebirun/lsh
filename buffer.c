@@ -1,4 +1,4 @@
-#include <mrsh/buffer.h>
+#include <lsh/buffer.h>
 #include <stdlib.h>
 #include <string.h>
 

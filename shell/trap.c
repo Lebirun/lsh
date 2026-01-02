@@ -31,8 +31,8 @@ bool set_trap(struct mrsh_state *state, int sig, enum mrsh_trap_action action,
 
 	if (sig != 0) {
 		if (!trap->set && !state->interactive) {
-			// Signals that were ignored on entry to a non-interactive shell
-			// cannot be trapped or reset
+			
+			
 			struct sigaction sa;
 			if (sigaction(sig, NULL, &sa) != 0) {
 				perror("failed to get current signal action: sigaction");
@@ -46,7 +46,7 @@ bool set_trap(struct mrsh_state *state, int sig, enum mrsh_trap_action action,
 		}
 
 		if (action == MRSH_TRAP_DEFAULT && priv->job_control) {
-			// When job control is enabled, some signals are ignored by default
+			
 			for (size_t i = 0; i < ignored_job_control_sigs_len; i++) {
 				if (sig == ignored_job_control_sigs[i]) {
 					action = MRSH_TRAP_IGNORE;
@@ -148,7 +148,7 @@ bool run_pending_traps(struct mrsh_state *state) {
 			}
 
 			pending_sigs[i]--;
-			state->last_status = last_status; // Restore "$?"
+			state->last_status = last_status; 
 		}
 
 		pending_sigs[i] = 0;

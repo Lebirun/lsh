@@ -4,16 +4,16 @@ packages:
   - libedit
   - pkgconf
 sources:
-  - https://git.sr.ht/~emersion/mrsh
+  - https:
 tasks:
   - setup: |
-      cd mrsh
+      cd lsh
       meson build -Dauto_features=enabled -Dreadline-provider=editline
   - build: |
-      cd mrsh
+      cd lsh
       ninja -C build
   - test: |
-      cd mrsh
+      cd lsh
       ninja -C build test
 triggers:
   - action: email

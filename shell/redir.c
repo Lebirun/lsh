@@ -12,7 +12,7 @@ static ssize_t write_here_document_line(int fd, struct mrsh_word *line,
 		ssize_t max_size) {
 	char *line_str = mrsh_word_str(line);
 	size_t line_len = strlen(line_str);
-	size_t write_len = line_len + 1; // line + terminating \n
+	size_t write_len = line_len + 1; 
 	if (max_size >= 0 && write_len > (size_t)max_size) {
 		free(line_str);
 		return 0;
@@ -44,8 +44,8 @@ static int create_here_document_fd(const struct mrsh_array *lines) {
 		return -1;
 	}
 
-	// We can write at most PIPE_BUF bytes without blocking. If we want to write
-	// more, we need to fork and continue writing in another process.
+	
+	
 	size_t remaining = PIPE_BUF;
 	bool more = false;
 	size_t i;
@@ -63,7 +63,7 @@ static int create_here_document_fd(const struct mrsh_array *lines) {
 	}
 
 	if (!more) {
-		// We could write everything into the pipe buffer
+		
 		close(fds[1]);
 		return fds[0];
 	}
@@ -109,43 +109,43 @@ static int parse_fd(const char *str) {
 }
 
 int process_redir(const struct mrsh_io_redirect *redir, int *redir_fd) {
-	// TODO: filename expansions
+	
 	char *filename = mrsh_word_str(redir->name);
 
 	int fd = -1, default_redir_fd = -1;
 	errno = 0;
 	switch (redir->op) {
-	case MRSH_IO_LESS: // <
+	case MRSH_IO_LESS: 
 		fd = open(filename, O_CLOEXEC | O_RDONLY);
 		default_redir_fd = STDIN_FILENO;
 		break;
-	case MRSH_IO_GREAT: // >
-	case MRSH_IO_CLOBBER: // >|
+	case MRSH_IO_GREAT: 
+	case MRSH_IO_CLOBBER: 
 		fd = open(filename,
 			O_CLOEXEC | O_WRONLY | O_CREAT | O_TRUNC, 0644);
 		default_redir_fd = STDOUT_FILENO;
 		break;
-	case MRSH_IO_DGREAT: // >>
+	case MRSH_IO_DGREAT: 
 		fd = open(filename,
 			O_CLOEXEC | O_WRONLY | O_CREAT | O_APPEND, 0644);
 		default_redir_fd = STDOUT_FILENO;
 		break;
-	case MRSH_IO_LESSAND: // <&
-		// TODO: parse "-"
+	case MRSH_IO_LESSAND: 
+		
 		fd = parse_fd(filename);
 		default_redir_fd = STDIN_FILENO;
 		break;
-	case MRSH_IO_GREATAND: // >&
-		// TODO: parse "-"
+	case MRSH_IO_GREATAND: 
+		
 		fd = parse_fd(filename);
 		default_redir_fd = STDOUT_FILENO;
 		break;
-	case MRSH_IO_LESSGREAT: // <>
+	case MRSH_IO_LESSGREAT: 
 		fd = open(filename, O_CLOEXEC | O_RDWR | O_CREAT, 0644);
 		default_redir_fd = STDIN_FILENO;
 		break;
-	case MRSH_IO_DLESS: // <<
-	case MRSH_IO_DLESSDASH: // <<-
+	case MRSH_IO_DLESS: 
+	case MRSH_IO_DLESSDASH: 
 		fd = create_here_document_fd(&redir->here_document);
 		default_redir_fd = STDIN_FILENO;
 		break;

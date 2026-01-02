@@ -1,8 +1,8 @@
 #define _XOPEN_SOURCE 700
-#include <mrsh/builtin.h>
-#include <mrsh/entry.h>
-#include <mrsh/shell.h>
-#include <mrsh/parser.h>
+#include <lsh/builtin.h>
+#include <lsh/entry.h>
+#include <lsh/shell.h>
+#include <lsh/parser.h>
 #include <errno.h>
 #include <string.h>
 #include <stdlib.h>
@@ -45,13 +45,14 @@ static char *expand_ps(struct mrsh_state *state, const char *name) {
 	char *str = expand_str(state, ps);
 	if (str == NULL) {
 		fprintf(stderr, "failed to expand '%s'\n", name);
-		// On error, fallback to the default PSn value
+		
 	}
 	return str;
 }
 
 char *mrsh_get_ps1(struct mrsh_state *state, int next_history_id) {
-	// TODO: Replace ! with next history ID
+	(void)next_history_id;
+	
 	char *str = expand_ps(state, "PS1");
 	if (str != NULL) {
 		return str;
@@ -62,7 +63,7 @@ char *mrsh_get_ps1(struct mrsh_state *state, int next_history_id) {
 }
 
 char *mrsh_get_ps2(struct mrsh_state *state) {
-	// TODO: Replace ! with next history ID
+	
 	char *str = expand_ps(state, "PS2");
 	if (str != NULL) {
 		return str;
@@ -95,7 +96,7 @@ bool mrsh_populate_env(struct mrsh_state *state, char **environ) {
 	snprintf(ppid_str, sizeof(ppid_str), "%d", ppid);
 	mrsh_env_set(state, "PPID", ppid_str, MRSH_VAR_ATTRIB_NONE);
 
-	// TODO check if path is well-formed, has . or .., and handle symbolic links
+	
 	const char *pwd = mrsh_env_get(state, "PWD", NULL);
 	if (pwd == NULL) {
 		char *cwd = current_working_dir();

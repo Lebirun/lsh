@@ -1,4 +1,4 @@
-#include <mrsh/builtin.h>
+#include <lsh/builtin.h>
 #include <shell/path.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,14 +9,13 @@
 static const char hash_usage[] = "usage: hash -r|utility...\n";
 
 int builtin_hash(struct mrsh_state *state, int argc, char *argv[]) {
-	/* Hashing and remembering executable location isn't implemented. Thus most
-	 * of this builtin just does nothing. */
+	
 	_mrsh_optind = 0;
 	int opt;
 	while ((opt = _mrsh_getopt(argc, argv, ":r")) != -1) {
 		switch (opt) {
 		case 'r':
-			/* no-op: reset list of cached utilities */
+			
 			return 0;
 		default:
 			fprintf(stderr, "hash: unknown option -- %c\n", _mrsh_optopt);
@@ -26,7 +25,7 @@ int builtin_hash(struct mrsh_state *state, int argc, char *argv[]) {
 	}
 
 	if (argc == 1) {
-		/* no-op: print list of cached utilities */
+		
 		return 0;
 	}
 

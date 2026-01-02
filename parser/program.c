@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
 #include <ctype.h>
-#include <mrsh/buffer.h>
+#include <lsh/buffer.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -109,8 +109,8 @@ static void apply_aliases(struct mrsh_parser *parser) {
 		memcpy(parser->buf.data, repl, repl_len);
 		parser->buf.len = repl_len + trailing_len;
 
-		// TODO: fixup parser->pos
-		// TODO: if repl's last char is blank, replace next alias too
+		
+		
 
 		consume_symbol(parser);
 		last_repl = repl;
@@ -132,13 +132,13 @@ static bool io_here(struct mrsh_parser *parser, struct mrsh_io_redirect *redir) 
 			"expected a name after IO here-document redirection operator");
 		return false;
 	}
-	// TODO: check redir->name only contains word strings and lists
+	
 
 	return true;
 }
 
 static struct mrsh_word *filename(struct mrsh_parser *parser) {
-	// TODO: Apply rule 2
+	
 	return word(parser, 0);
 }
 
@@ -292,7 +292,7 @@ static struct mrsh_word *cmd_name(struct mrsh_parser *parser) {
 		return word(parser, 0);
 	}
 
-	// TODO: optimize this
+	
 	for (size_t i = 0; i < keywords_len; ++i) {
 		if (strlen(keywords[i]) == word_len &&
 				strncmp(parser->buf.data, keywords[i], word_len) == 0) {
@@ -338,7 +338,7 @@ static struct mrsh_simple_command *simple_command(struct mrsh_parser *parser) {
 		return NULL;
 	} else if (cmd.name != NULL) {
 		while (cmd_suffix(parser, &cmd)) {
-			// This space is intentionally left blank
+			
 		}
 	}
 
@@ -511,7 +511,7 @@ static struct mrsh_command *else_part(struct mrsh_parser *parser) {
 			return NULL;
 		}
 
-		// TODO: position information is missing
+		
 		struct mrsh_brace_group *bg = mrsh_brace_group_create(&body);
 		return &bg->command;
 	}
@@ -622,7 +622,7 @@ static struct mrsh_for_clause *for_clause(struct mrsh_parser *parser) {
 	struct mrsh_range in_range = {0};
 	bool in = token(parser, "in", &in_range);
 
-	// TODO: save sequential_sep position, if any
+	
 	struct mrsh_array words = {0};
 	if (in) {
 		wordlist(parser, &words);
@@ -721,7 +721,7 @@ static struct mrsh_case_item *expect_case_item(struct mrsh_parser *parser,
 		goto error_patterns;
 	}
 
-	// It's okay if there's no body
+	
 	struct mrsh_array body = {0};
 	compound_list(parser, &body);
 	if (mrsh_parser_error(parser, NULL)) {
@@ -788,7 +788,7 @@ static struct mrsh_case_clause *case_clause(struct mrsh_parser *parser) {
 		mrsh_array_add(&items, item);
 
 		if (!dsemi) {
-			// Only the last case can omit `;;`
+			
 			if (!expect_token(parser, "esac", &esac_range)) {
 				goto error_items;
 			}
@@ -979,7 +979,7 @@ static struct mrsh_command *command(struct mrsh_parser *parser) {
 		return cmd;
 	}
 
-	// TODO: compound_command redirect_list
+	
 
 	struct mrsh_simple_command *sc = simple_command(parser);
 	if (sc != NULL) {
@@ -992,7 +992,7 @@ static struct mrsh_command *command(struct mrsh_parser *parser) {
 static struct mrsh_pipeline *pipeline(struct mrsh_parser *parser) {
 	struct mrsh_range bang_range = {0};
 	bool bang = token(parser, "!", &bang_range);
-	struct mrsh_position bang_pos = bang_range.begin; // can be invalid
+	struct mrsh_position bang_pos = bang_range.begin; 
 
 	struct mrsh_command *cmd = command(parser);
 	if (cmd == NULL) {
@@ -1074,10 +1074,7 @@ static struct mrsh_command_list *list(struct mrsh_parser *parser) {
 	return cmd;
 }
 
-/**
- * Append a new string word to `children` with the contents of `buf`, and reset
- * `buf`.
- */
+
 static void push_buffer_word_string(struct mrsh_array *children,
 		struct mrsh_buffer *buf) {
 	if (buf->len == 0) {
@@ -1119,8 +1116,8 @@ static struct mrsh_word *here_document_line(struct mrsh_parser *parser) {
 		}
 
 		if (c == '\\') {
-			// Here-document backslash, same semantics as quoted backslash
-			// except double-quotes are not special
+			
+			
 			char next[2];
 			parser_peek(parser, next, sizeof(next));
 			switch (next[1]) {
@@ -1142,7 +1139,7 @@ static struct mrsh_word *here_document_line(struct mrsh_parser *parser) {
 
 	if (children.len == 1) {
 		struct mrsh_word *word = children.data[0];
-		mrsh_array_finish(&children); // TODO: don't allocate this array
+		mrsh_array_finish(&children); 
 		return word;
 	} else {
 		struct mrsh_word_list *wl = mrsh_word_list_create(&children, false);
@@ -1340,7 +1337,7 @@ struct mrsh_program *mrsh_parse_line(struct mrsh_parser *parser) {
 error:
 	mrsh_program_destroy(prog);
 
-	// Consume the whole line
+	
 	while (true) {
 		char c = parser_peek_char(parser);
 		if (c == '\0') {

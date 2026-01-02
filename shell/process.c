@@ -1,6 +1,6 @@
 #define _POSIX_C_SOURCE 1
 #include <assert.h>
-#include <mrsh/array.h>
+#include <lsh/array.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -48,7 +48,7 @@ int process_poll(struct mrsh_process *proc) {
 	if (WIFEXITED(proc->stat)) {
 		return WEXITSTATUS(proc->stat);
 	} else if (WIFSIGNALED(proc->stat)) {
-		return 129; // POSIX requires >128
+		return 129; 
 	} else {
 		abort();
 	}

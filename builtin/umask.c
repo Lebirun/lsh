@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include <mrsh/builtin.h>
+#include <lsh/builtin.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/types.h>
@@ -159,6 +159,7 @@ static void umask_print_symbolic(mode_t mask) {
 }
 
 int builtin_umask(struct mrsh_state *state, int argc, char *argv[]) {
+	(void)state;
 	mode_t mode;
 	bool umask_symbolic = false;
 

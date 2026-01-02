@@ -1,8 +1,8 @@
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <limits.h>
-#include <mrsh/buffer.h>
-#include <mrsh/shell.h>
+#include <lsh/buffer.h>
+#include <lsh/shell.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -62,9 +62,9 @@ int builtin_getopts(struct mrsh_state *state, int argc, char *argv[]) {
 		} else if (optstring[0] != ':') {
 			mrsh_env_unset(state, "OPTARG");
 		} else {
-			// either missing option-argument or unknown option character
-			// in the former case, unset OPTARG
-			// in the latter case, set OPTARG to _mrsh_optopt
+			
+			
+			
 			bool opt_exists = false;
 			size_t len = strlen(optstring);
 			for (size_t i = 0; i < len; ++i) {

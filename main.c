@@ -2,12 +2,12 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
-#include <mrsh/ast.h>
-#include <mrsh/buffer.h>
-#include <mrsh/builtin.h>
-#include <mrsh/entry.h>
-#include <mrsh/parser.h>
-#include <mrsh/shell.h>
+#include <lsh/ast.h>
+#include <lsh/buffer.h>
+#include <lsh/builtin.h>
+#include <lsh/entry.h>
+#include <lsh/parser.h>
+#include <lsh/shell.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,7 +63,7 @@ int main(int argc, char *argv[]) {
 	}
 
 	if (!(state->options & MRSH_OPT_NOEXEC)) {
-		// If argv[0] begins with `-`, it's a login shell
+		
 		if (state->frame->argv[0][0] == '-') {
 			mrsh_source_profile(state);
 		}
@@ -79,7 +79,7 @@ int main(int argc, char *argv[]) {
 			if (read_buffer.len > 0) {
 				prompt = mrsh_get_ps2(state);
 			} else {
-				// TODO: next_history_id
+				
 				prompt = mrsh_get_ps1(state, 0);
 			}
 			char *line = NULL;
@@ -101,7 +101,7 @@ int main(int argc, char *argv[]) {
 
 		struct mrsh_program *prog = mrsh_parse_line(parser);
 		if (state->interactive && mrsh_parser_continuation_line(parser)) {
-			// Nothing to see here
+			
 		} else if (prog == NULL) {
 			struct mrsh_position err_pos;
 			const char *err_msg = mrsh_parser_error(parser, &err_pos);

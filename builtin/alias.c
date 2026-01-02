@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include <mrsh/builtin.h>
+#include <lsh/builtin.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -11,6 +11,7 @@ static const char alias_usage[] = "usage: alias [alias-name[=string]...]\n";
 
 static void print_alias_iterator(const char *key, void *_value,
 		void *user_data) {
+	(void)user_data;
 	const char *value = _value;
 	printf("%s=", key);
 	print_escaped(value);

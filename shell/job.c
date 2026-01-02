@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
 #include <errno.h>
-#include <mrsh/array.h>
+#include <lsh/array.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,7 +23,7 @@ bool mrsh_set_job_control(struct mrsh_state *state, bool enabled) {
 	}
 
 	if (enabled) {
-		// Loop until we are in the foreground
+		
 		while (true) {
 			pid_t pgid = getpgrp();
 			if (tcgetpgrp(priv->term_fd) == pgid) {
@@ -32,11 +32,11 @@ bool mrsh_set_job_control(struct mrsh_state *state, bool enabled) {
 			kill(-pgid, SIGTTIN);
 		}
 
-		// Ignore interactive and job-control signals
+		
 		set_job_control_traps(state, true);
 
-		// Put ourselves in our own process group, if we aren't the session
-		// leader
+		
+		
 		priv->pgid = getpid();
 		if (getsid(0) != priv->pgid) {
 			if (setpgid(priv->pgid, priv->pgid) != 0) {
@@ -45,12 +45,12 @@ bool mrsh_set_job_control(struct mrsh_state *state, bool enabled) {
 			}
 		}
 
-		// Grab control of the terminal
+		
 		if (tcsetpgrp(priv->term_fd, priv->pgid) != 0) {
 			perror("tcsetpgrp");
 			return false;
 		}
-		// Save default terminal attributes for the shell
+		
 		if (tcgetattr(priv->term_fd, &priv->term_modes) != 0) {
 			perror("tcgetattr");
 			return false;
@@ -121,7 +121,7 @@ void job_add_process(struct mrsh_job *job, struct mrsh_process *proc) {
 	if (job->pgid <= 0) {
 		job->pgid = proc->pid;
 	}
-	// This can fail because we do it both in the parent and the child
+	
 	if (setpgid(proc->pid, job->pgid) != 0 && errno != EPERM) {
 		perror("setpgid");
 		return;
@@ -150,29 +150,29 @@ bool job_set_foreground(struct mrsh_job *job, bool foreground, bool cont) {
 		return false;
 	}
 
-	// Don't try to continue the job if it's not stopped
+	
 	if (job_poll(job) != TASK_STATUS_STOPPED) {
 		cont = false;
 	}
 
 	if (foreground && priv->foreground_job != job) {
 		assert(priv->foreground_job == NULL);
-		// Put the job in the foreground
+		
 		tcsetpgrp(priv->term_fd, job->pgid);
 		if (cont) {
-			// Restore the job's terminal modes
+			
 			tcsetattr(priv->term_fd, TCSADRAIN, &job->term_modes);
 		}
 		priv->foreground_job = job;
 	}
 
 	if (!foreground && priv->foreground_job == job) {
-		// Put the shell back in the foreground
+		
 		tcsetpgrp(priv->term_fd, priv->pgid);
-		// Save the job's terminal modes, to restore them if it's put in the
-		// foreground again
+		
+		
 		tcgetattr(priv->term_fd, &job->term_modes);
-		// Restore the shell’s terminal modes
+		
 		tcsetattr(priv->term_fd, TCSADRAIN, &priv->term_modes);
 		priv->foreground_job = NULL;
 	}
@@ -211,7 +211,7 @@ int job_poll(struct mrsh_job *job) {
 	if (stopped) {
 		return TASK_STATUS_STOPPED;
 	}
-	// All processes have terminated, return the last one's status
+	
 	return proc_status;
 }
 
@@ -222,19 +222,19 @@ static bool _job_wait(struct mrsh_state *state, pid_t pid, int options) {
 
 	assert(pid > 0 && pid != getpid());
 
-	// We only want to be notified about stopped processes in the main
-	// shell. Child processes want to block until their own children have
-	// terminated.
+	
+	
+	
 	if (!priv->child) {
 		options |= WUNTRACED;
 	}
 
 	while (true) {
-		// Here it's important to wait for a specific process: we don't want to
-		// steal one of our grandchildren's status for one of our children.
+		
+		
 		int stat;
 		pid_t ret = waitpid(pid, &stat, options);
-		if (ret == 0) { // no status available
+		if (ret == 0) { 
 			assert(options & WNOHANG);
 			return true;
 		} else if (ret < 0) {
@@ -319,9 +319,9 @@ static void update_job(struct mrsh_state *state, pid_t pid, int stat) {
 		return;
 	}
 
-	// Put stopped and terminated jobs in the background. We don't want to do so
-	// if we're not the main shell, because we only have a partial view of the
-	// jobs (we only know about our own child processes).
+	
+	
+	
 	for (size_t i = 0; i < priv->jobs.len; ++i) {
 		struct mrsh_job *job = priv->jobs.data[i];
 
@@ -335,7 +335,7 @@ static void update_job(struct mrsh_state *state, pid_t pid, int stat) {
 	}
 }
 
-// https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap03.html#tag_03_204
+
 struct mrsh_job *job_by_id(struct mrsh_state *state,
 		const char *id, bool interactive) {
 	struct mrsh_state_priv *priv = state_get_priv(state);
@@ -351,7 +351,7 @@ struct mrsh_job *job_by_id(struct mrsh_state *state,
 		switch (id[1]) {
 		case '%':
 		case '+':
-			// Current job
+			
 			for (ssize_t i = priv->jobs.len - 1; i >= 0; --i) {
 				struct mrsh_job *job = priv->jobs.data[i];
 				if (job_poll(job) == TASK_STATUS_STOPPED) {
@@ -369,7 +369,7 @@ struct mrsh_job *job_by_id(struct mrsh_state *state,
 			}
 			return NULL;
 		case '-':
-			// Previous job
+			
 			for (ssize_t i = priv->jobs.len - 1, n = 0; i >= 0; --i) {
 				struct mrsh_job *job = priv->jobs.data[i];
 				if (job_poll(job) == TASK_STATUS_STOPPED) {

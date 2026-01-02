@@ -5,23 +5,23 @@ packages:
   - meson
   - dash
 sources:
-  - https://git.sr.ht/~emersion/mrsh
+  - https:
 tasks:
   - setup: |
-      cd mrsh
+      cd lsh
       CC=gcc meson build-gcc -Dreference-shell=dash
       CC=clang meson build-clang -Dreference-shell=dash
   - build-gcc: |
-      cd mrsh
+      cd lsh
       ninja -C build-gcc
   - build-clang: |
-      cd mrsh
+      cd lsh
       ninja -C build-clang
   - test-gcc: |
-      cd mrsh
+      cd lsh
       ninja -C build-gcc test
   - test-clang: |
-      cd mrsh
+      cd lsh
       ninja -C build-clang test
 triggers:
   - action: email

@@ -1,15 +1,15 @@
-/* Basic, strictly POSIX interactive line interface */
+
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <mrsh/shell.h>
-#include <mrsh/parser.h>
+#include <lsh/shell.h>
+#include <lsh/parser.h>
 #include "frontend.h"
 
 void interactive_init(struct mrsh_state *state) {
-	// no-op
+	(void)state;
 }
 
 size_t interactive_next(struct mrsh_state *state,

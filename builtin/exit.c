@@ -1,5 +1,5 @@
 #include <errno.h>
-#include <mrsh/builtin.h>
+#include <lsh/builtin.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "builtin.h"

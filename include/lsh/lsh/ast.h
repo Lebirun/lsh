@@ -1,23 +1,17 @@
 #ifndef MRSH_AST_H
 #define MRSH_AST_H
 
-#include <mrsh/array.h>
+#include <lsh/array.h>
 #include <stdbool.h>
 
-/**
- * Position describes an arbitrary source position including line and column
- * location.
- */
+
 struct mrsh_position {
-	size_t offset; // starting at 0
-	int line; // starting at 1
-	int column; // starting at 1
+	size_t offset; 
+	int line; 
+	int column; 
 };
 
-/**
- * Range describes a continuous source region. It has a beginning position and
- * a non-included ending position.
- */
+
 struct mrsh_range {
 	struct mrsh_position begin, end;
 };
@@ -42,127 +36,100 @@ enum mrsh_word_type {
 	MRSH_WORD_LIST,
 };
 
-/**
- * A word can be:
- * - An unquoted or a single-quoted string
- * - A candidate for parameter expansion
- * - A candidate for command substitution
- * - A candidate for arithmetic expansion
- * - An unquoted or a double-quoted list of words
- */
+
 struct mrsh_word {
 	struct mrsh_node node;
 	enum mrsh_word_type type;
 };
 
-/**
- * A string word is a type of word. It can be unquoted or single-quoted.
- */
+
 struct mrsh_word_string {
 	struct mrsh_word word;
 	char *str;
 	bool single_quoted;
 
-	// true if candidate for field splitting (ie. result of parameter
-	// expansion, command substitution or arithmetic expansion)
+	
+	
 	bool split_fields;
 
 	struct mrsh_range range;
 };
 
 enum mrsh_word_parameter_op {
-	MRSH_PARAM_NONE, // `$name` or `${parameter}`, no-op
-	MRSH_PARAM_MINUS, // `${parameter:-[word]}`, Use Default Values
-	MRSH_PARAM_EQUAL, // `${parameter:=[word]}`, Assign Default Values
-	MRSH_PARAM_QMARK, // `${parameter:?[word]}`, Indicate Error if Null or Unset
-	MRSH_PARAM_PLUS, // `${parameter:+[word]}`, Use Alternative Value
-	MRSH_PARAM_LEADING_HASH, // `${#parameter}`, String Length
-	MRSH_PARAM_PERCENT, // `${parameter%[word]}`, Remove Smallest Suffix Pattern
-	MRSH_PARAM_DPERCENT, // `${parameter%%[word]}`, Remove Largest Suffix Pattern
-	MRSH_PARAM_HASH, // `${parameter#[word]}`, Remove Smallest Prefix Pattern
-	MRSH_PARAM_DHASH, // `${parameter##[word]}`, Remove Largest Prefix Pattern
+	MRSH_PARAM_NONE, 
+	MRSH_PARAM_MINUS, 
+	MRSH_PARAM_EQUAL, 
+	MRSH_PARAM_QMARK, 
+	MRSH_PARAM_PLUS, 
+	MRSH_PARAM_LEADING_HASH, 
+	MRSH_PARAM_PERCENT, 
+	MRSH_PARAM_DPERCENT, 
+	MRSH_PARAM_HASH, 
+	MRSH_PARAM_DHASH, 
 };
 
-/**
- * A word parameter is a type of word candidate for parameter expansion. The
- * format is either `$name` or `${expression}`.
- */
+
 struct mrsh_word_parameter {
 	struct mrsh_word word;
 	char *name;
 	enum mrsh_word_parameter_op op;
-	bool colon; // only for -, =, ?, +
-	struct mrsh_word *arg; // can be NULL
+	bool colon; 
+	struct mrsh_word *arg; 
 
 	struct mrsh_position dollar_pos;
 	struct mrsh_range name_range;
-	struct mrsh_range op_range; // can be invalid
-	struct mrsh_position lbrace_pos, rbrace_pos; // can be invalid
+	struct mrsh_range op_range; 
+	struct mrsh_position lbrace_pos, rbrace_pos; 
 };
 
-/**
- * A word command is a type of word candidate for command substitution. The
- * format is either `` `command` `` or `$(command)`.
- */
+
 struct mrsh_word_command {
 	struct mrsh_word word;
-	struct mrsh_program *program; // can be NULL
+	struct mrsh_program *program; 
 	bool back_quoted;
 
 	struct mrsh_range range;
 };
 
-/**
- * An arithmetic word is a type of word containing an arithmetic expression. The
- * format is `$((expression))`.
- */
+
 struct mrsh_word_arithmetic {
 	struct mrsh_word word;
 	struct mrsh_word *body;
 };
 
-/**
- * A word list is a type of word. It can be unquoted or double-quoted. Its
- * children are _not_ separated by blanks. Here's an example:
- *
- *   abc"d ef"g'h i'
- */
+
 struct mrsh_word_list {
 	struct mrsh_word word;
-	struct mrsh_array children; // struct mrsh_word *
+	struct mrsh_array children; 
 	bool double_quoted;
 
-	struct mrsh_position lquote_pos, rquote_pos; // can be invalid
+	struct mrsh_position lquote_pos, rquote_pos; 
 };
 
 enum mrsh_io_redirect_op {
-	MRSH_IO_LESS, // <
-	MRSH_IO_GREAT, // >
-	MRSH_IO_CLOBBER, // >|
-	MRSH_IO_DGREAT, // >>
-	MRSH_IO_LESSAND, // <&
-	MRSH_IO_GREATAND, // >&
-	MRSH_IO_LESSGREAT, // <>
-	MRSH_IO_DLESS, // <<
-	MRSH_IO_DLESSDASH, // <<-
+	MRSH_IO_LESS, 
+	MRSH_IO_GREAT, 
+	MRSH_IO_CLOBBER, 
+	MRSH_IO_DGREAT, 
+	MRSH_IO_LESSAND, 
+	MRSH_IO_GREATAND, 
+	MRSH_IO_LESSGREAT, 
+	MRSH_IO_DLESS, 
+	MRSH_IO_DLESSDASH, 
 };
 
-/**
- * An IO redirection operator. The format is: `[io_number]op name`.
- */
-struct mrsh_io_redirect {
-	int io_number; // -1 if unspecified
-	enum mrsh_io_redirect_op op;
-	struct mrsh_word *name; // filename or here-document delimiter
-	struct mrsh_array here_document; // struct mrsh_word *, only for << and <<-
 
-	struct mrsh_position io_number_pos; // can be invalid
+struct mrsh_io_redirect {
+	int io_number; 
+	enum mrsh_io_redirect_op op;
+	struct mrsh_word *name; 
+	struct mrsh_array here_document; 
+
+	struct mrsh_position io_number_pos; 
 	struct mrsh_range op_range;
 };
 
-/**
- * A variable assignment. The format is: `name=value`.
- */
+
 struct mrsh_assignment {
 	char *name;
 	struct mrsh_word *value;
@@ -177,96 +144,64 @@ enum mrsh_command_type {
 	MRSH_SUBSHELL,
 	MRSH_IF_CLAUSE,
 	MRSH_FOR_CLAUSE,
-	MRSH_LOOP_CLAUSE, // `while` or `until`
+	MRSH_LOOP_CLAUSE, 
 	MRSH_CASE_CLAUSE,
 	MRSH_FUNCTION_DEFINITION,
 };
 
-/**
- * A command. It is either a simple command, a brace group or an if clause.
- */
+
 struct mrsh_command {
 	struct mrsh_node node;
 	enum mrsh_command_type type;
 };
 
-/**
- * A simple command is a type of command. It contains a command name, followed
- * by command arguments. It can also contain IO redirections and variable
- * assignments.
- */
+
 struct mrsh_simple_command {
 	struct mrsh_command command;
-	struct mrsh_word *name; // can be NULL if it contains only assignments
-	struct mrsh_array arguments; // struct mrsh_word *
-	struct mrsh_array io_redirects; // struct mrsh_io_redirect *
-	struct mrsh_array assignments; // struct mrsh_assignment *
+	struct mrsh_word *name; 
+	struct mrsh_array arguments; 
+	struct mrsh_array io_redirects; 
+	struct mrsh_array assignments; 
 };
 
-/**
- * A brace group is a type of command. It contains command lists and executes
- * them in the current process environment. The format is:
- * `{ compound-list ; }`.
- */
+
 struct mrsh_brace_group {
 	struct mrsh_command command;
-	struct mrsh_array body; // struct mrsh_command_list *
+	struct mrsh_array body; 
 
 	struct mrsh_position lbrace_pos, rbrace_pos;
 };
 
-/**
- * A subshell is a type of command. It contains command lists and executes
- * them in a subshell environment. The format is: `( compound-list )`.
- */
+
 struct mrsh_subshell {
 	struct mrsh_command command;
-	struct mrsh_array body; // struct mrsh_command_list *
+	struct mrsh_array body; 
 
 	struct mrsh_position lparen_pos, rparen_pos;
 };
 
-/**
- * An if clause is a type of command. The format is:
- *
- *   if compound-list
- *   then
- *       compound-list
- *   [elif compound-list
- *   then
- *       compound-list] ...
- *   [else
- *       compound-list]
- *   fi
- */
+
 struct mrsh_if_clause {
 	struct mrsh_command command;
-	struct mrsh_array condition; // struct mrsh_command_list *
-	struct mrsh_array body; // struct mrsh_command_list *
-	struct mrsh_command *else_part; // can be NULL
+	struct mrsh_array condition; 
+	struct mrsh_array body; 
+	struct mrsh_command *else_part; 
 
-	struct mrsh_range if_range; // for `if` or `elif`
+	struct mrsh_range if_range; 
 	struct mrsh_range then_range, fi_range;
-	struct mrsh_range else_range; // can be invalid
+	struct mrsh_range else_range; 
 };
 
-/**
- * A for clause is a type of command. The format is:
- *
- *   for name [ in [word ... ]]
- *   do
- *       compound-list
- *   done
- */
+
 struct mrsh_for_clause {
 	struct mrsh_command command;
 	char *name;
 	bool in;
-	struct mrsh_array word_list; // struct mrsh_word *
-	struct mrsh_array body; // struct mrsh_command_list *
+	struct mrsh_array word_list; 
+	struct mrsh_array body; 
 
 	struct mrsh_range for_range, name_range, do_range, done_range;
-	struct mrsh_range in_range; // can be invalid
+	struct mrsh_range in_range; 
 };
 
 enum mrsh_loop_type {
@@ -274,68 +209,43 @@ enum mrsh_loop_type {
 	MRSH_LOOP_UNTIL,
 };
 
-/**
- * A loop clause is a type of command. The format is:
- *
- *   while/until compound-list-1
- *   do
- *       compound-list-2
- *   done
- */
+
 struct mrsh_loop_clause {
 	struct mrsh_command command;
 	enum mrsh_loop_type type;
-	struct mrsh_array condition; // struct mrsh_command_list *
-	struct mrsh_array body; // struct mrsh_command_list *
+	struct mrsh_array condition; 
+	struct mrsh_array body; 
 
-	struct mrsh_range while_until_range; // for `while` or `until`
+	struct mrsh_range while_until_range; 
 	struct mrsh_range do_range, done_range;
 };
 
-/**
- * A case item contains one or more patterns with a body. The format is:
- *
- *   [(] pattern[ | pattern] ... ) compound-list ;;
- *
- * The double-semicolumn is optional if it's the last item.
- */
-struct mrsh_case_item {
-	struct mrsh_array patterns; // struct mrsh_word *
-	struct mrsh_array body; // struct mrsh_command_list *
 
-	struct mrsh_position lparen_pos; // can be invalid
-	// TODO: pipe positions between each pattern
+struct mrsh_case_item {
+	struct mrsh_array patterns; 
+	struct mrsh_array body; 
+
+	struct mrsh_position lparen_pos; 
+	
 	struct mrsh_position rparen_pos;
-	struct mrsh_range dsemi_range; // can be invalid
+	struct mrsh_range dsemi_range; 
 };
 
-/**
- * A case clause is a type of command. The format is:
- *
- *   case word in
- *       [(] pattern1 ) compound-list ;;
- *       [[(] pattern[ | pattern] ... ) compound-list ;;] ...
- *       [[(] pattern[ | pattern] ... ) compound-list]
- *   esac
- */
+
 struct mrsh_case_clause {
 	struct mrsh_command command;
 	struct mrsh_word *word;
-	struct mrsh_array items; // struct mrsh_case_item *
+	struct mrsh_array items; 
 
 	struct mrsh_range case_range, in_range, esac_range;
 };
 
-/**
- * A function definition is a type of command. The format is:
- *
- *   fname ( ) compound-command [io-redirect ...]
- */
+
 struct mrsh_function_definition {
 	struct mrsh_command command;
 	char *name;
 	struct mrsh_command *body;
-	struct mrsh_array io_redirects; // struct mrsh_io_redirect *
+	struct mrsh_array io_redirects; 
 
 	struct mrsh_range name_range;
 	struct mrsh_position lparen_pos, rparen_pos;
@@ -346,36 +256,28 @@ enum mrsh_and_or_list_type {
 	MRSH_AND_OR_LIST_BINOP,
 };
 
-/**
- * An AND-OR list is a tree of pipelines and binary operations.
- */
+
 struct mrsh_and_or_list {
 	struct mrsh_node node;
 	enum mrsh_and_or_list_type type;
 };
 
-/**
- * A pipeline is a type of AND-OR list which consists of multiple commands
- * separated by `|`. The format is: `[!] command1 [ | command2 ...]`.
- */
+
 struct mrsh_pipeline {
 	struct mrsh_and_or_list and_or_list;
-	struct mrsh_array commands; // struct mrsh_command *
-	bool bang; // whether the pipeline begins with `!`
+	struct mrsh_array commands; 
+	bool bang; 
 
-	struct mrsh_position bang_pos; // can be invalid
-	// TODO: pipe positions between each command
+	struct mrsh_position bang_pos; 
+	
 };
 
 enum mrsh_binop_type {
-	MRSH_BINOP_AND, // `&&`
-	MRSH_BINOP_OR, // `||`
+	MRSH_BINOP_AND, 
+	MRSH_BINOP_OR, 
 };
 
-/**
- * A binary operation is a type of AND-OR list which consists of multiple
- * pipelines separated by `&&` or `||`.
- */
+
 struct mrsh_binop {
 	struct mrsh_and_or_list and_or_list;
 	enum mrsh_binop_type type;
@@ -384,24 +286,19 @@ struct mrsh_binop {
 	struct mrsh_range op_range;
 };
 
-/**
- * A command list contains AND-OR lists separated by `;` (for sequential
- * execution) or `&` (for asynchronous execution).
- */
+
 struct mrsh_command_list {
 	struct mrsh_node node;
 	struct mrsh_and_or_list *and_or_list;
-	bool ampersand; // whether the command list ends with `&`
+	bool ampersand; 
 
-	struct mrsh_position separator_pos; // can be invalid
+	struct mrsh_position separator_pos; 
 };
 
-/**
- * A shell program. It contains command lists.
- */
+
 struct mrsh_program {
 	struct mrsh_node node;
-	struct mrsh_array body; // struct mrsh_command_list *
+	struct mrsh_array body; 
 };
 
 typedef void (*mrsh_node_iterator_func)(struct mrsh_node *node,

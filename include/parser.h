@@ -2,8 +2,8 @@
 #define PARSER_H
 
 #include <stdio.h>
-#include <mrsh/buffer.h>
-#include <mrsh/parser.h>
+#include <lsh/buffer.h>
+#include <lsh/parser.h>
 
 enum symbol_name {
 	EOF_TOKEN,
@@ -11,8 +11,8 @@ enum symbol_name {
 
 	NEWLINE,
 
-	// The following are the operators (see XBD Operator) containing more than
-	// one character.
+	
+	
 
 	AND_IF,
 	OR_IF,
@@ -41,11 +41,11 @@ extern const char *keywords[];
 extern const size_t keywords_len;
 
 struct mrsh_parser {
-	int fd; // can be -1
-	struct mrsh_buffer *in_buf; // can be NULL
+	int fd; 
+	struct mrsh_buffer *in_buf; 
 	bool eof;
 
-	struct mrsh_buffer buf; // internal read buffer
+	struct mrsh_buffer buf; 
 	struct mrsh_position pos;
 
 	struct {
@@ -82,10 +82,7 @@ void parser_set_error(struct mrsh_parser *parser, const char *msg);
 void parser_begin(struct mrsh_parser *parser);
 bool is_operator_start(char c);
 enum symbol_name get_symbol(struct mrsh_parser *parser);
-/**
- * Invalidates the current symbol. Should be used each time manual
- * parser_read calls are performed.
- */
+
 void consume_symbol(struct mrsh_parser *parser);
 bool symbol(struct mrsh_parser *parser, enum symbol_name sym);
 bool eof(struct mrsh_parser *parser);

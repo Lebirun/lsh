@@ -1,6 +1,6 @@
 executable(
 	'highlight',
 	files('highlight.c'),
-	dependencies: [mrsh],
+	dependencies: [lsh],
 	build_by_default: get_option('examples'),
 )

@@ -1,5 +1,5 @@
 #include <assert.h>
-#include <mrsh/ast.h>
+#include <lsh/ast.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -388,7 +388,7 @@ static void print_function_definition(struct mrsh_function_definition *fd,
 		const char *prefix) {
 	printf("function_definition %s ─ ", fd->name);
 	print_command(fd->body, prefix);
-	// TODO: print io_redirects
+	
 }
 
 static void print_command(struct mrsh_command *cmd, const char *prefix) {

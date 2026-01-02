@@ -6,7 +6,7 @@ test_files = [
 
 failures = [
 	'2.2.2-nested-single-quotes.fail.sh',
-	# TODO: https://github.com/emersion/mrsh/issues/145
+	# TODO: https:
 	#'2.2.3-alias-expansion.fail.sh',
 ]
 
@@ -17,7 +17,7 @@ undefined = [
 ]
 
 testenv = [
-	'MRSH=@0@'.format(mrsh_exe.full_path()),
+	'LSH=@0@'.format(mrsh_exe.full_path()),
 ]
 
 foreach test_file : test_files

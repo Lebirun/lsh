@@ -28,7 +28,7 @@ int builtin_wait(struct mrsh_state *state, int argc, char *argv[]) {
 	}
 
 	if (argc == 1) {
-		/* All known processes */
+		
 		int _npids = 0;
 		for (size_t j = 0; j < priv->processes.len; ++j) {
 			struct mrsh_process *process = priv->processes.data[j];
@@ -62,7 +62,7 @@ int builtin_wait(struct mrsh_state *state, int argc, char *argv[]) {
 				}
 				pids[i - 1].pid = pid;
 				pids[i - 1].status = -1;
-				/* Check if this pid is known */
+				
 				bool found = false;
 				for (size_t j = 0; j < priv->processes.len; ++j) {
 					struct mrsh_process *process = priv->processes.data[j];
@@ -75,7 +75,7 @@ int builtin_wait(struct mrsh_state *state, int argc, char *argv[]) {
 					}
 				}
 				if (!found) {
-					/* Unknown pids are assumed to have exited 127 */
+					
 					pids[i - 1].status = 127;
 				}
 			}
@@ -85,7 +85,7 @@ int builtin_wait(struct mrsh_state *state, int argc, char *argv[]) {
 	for (int i = 0; i < npids; ++i) {
 		int stat;
 		pid_t waited = waitpid(pids[i].pid, &stat, 0);
-		// TODO: update jobs internal state?
+		
 		if (waited == -1) {
 			if (errno == ECHILD) {
 				continue;

@@ -1,6 +1,6 @@
 #include <errno.h>
-#include <mrsh/builtin.h>
-#include <mrsh/shell.h>
+#include <lsh/builtin.h>
+#include <lsh/shell.h>
 #include <stdlib.h>
 #include "builtin.h"
 

@@ -1,6 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
-#include <mrsh/shell.h>
+#include <lsh/shell.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "builtin.h"
@@ -15,7 +15,7 @@ int builtin_pwd(struct mrsh_state *state, int argc, char *argv[]) {
 		switch (opt) {
 		case 'L':
 		case 'P':
-			/* This space deliberately left blank */
+			
 			break;
 		default:
 			fprintf(stderr, "pwd: unknown option -- %c\n", _mrsh_optopt);

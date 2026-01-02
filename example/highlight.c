@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <errno.h>
-#include <mrsh/buffer.h>
-#include <mrsh/parser.h>
+#include <lsh/buffer.h>
+#include <lsh/parser.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -109,7 +109,7 @@ static void highlight_word(struct highlight_state *state,
 		if (wc->back_quoted) {
 			highlight_char(state, &wc->range.begin, FORMAT_GREEN);
 		}
-		// TODO: highlight inside
+		
 		if (wc->back_quoted) {
 			struct mrsh_position rquote = {
 				.offset = wc->range.end.offset - 1,
@@ -118,7 +118,7 @@ static void highlight_word(struct highlight_state *state,
 		}
 		break;
 	case MRSH_WORD_ARITHMETIC:
-		abort(); // TODO
+		abort(); 
 	case MRSH_WORD_LIST:;
 		struct mrsh_word_list *wl = mrsh_word_get_list(word);
 		if (wl->children.len == 0) {
@@ -153,7 +153,7 @@ static void highlight_simple_command(struct highlight_state *state,
 		highlight_word(state, arg, false, false);
 	}
 
-	// TODO: cmd->io_redirects, cmd->assignments
+	
 }
 
 static void highlight_command_list_array(struct highlight_state *state,

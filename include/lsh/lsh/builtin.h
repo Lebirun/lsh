@@ -1,7 +1,8 @@
 #ifndef MRSH_BUILTIN_H
 #define MRSH_BUILTIN_H
 
-#include <mrsh/shell.h>
+#include <stdbool.h>
+#include <lsh/shell.h>
 
 bool mrsh_has_builtin(const char *name);
 bool mrsh_has_special_builtin(const char *name);

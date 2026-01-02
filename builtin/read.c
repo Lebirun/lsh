@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
-#include <mrsh/buffer.h>
-#include <mrsh/shell.h>
+#include <lsh/buffer.h>
+#include <lsh/shell.h>
 #include <shell/word.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -84,7 +84,7 @@ int builtin_read(struct mrsh_state *state, int argc, char *argv[]) {
 			char *field = (char *)fields.data[i];
 			mrsh_buffer_append(&buf_last, field, strlen(field));
 			if (i != fields.len - 1) {
-				// TODO add the field delimiter rather than space (bash and dash always use spaces)
+				
 				mrsh_buffer_append_char(&buf_last, ' ');
 			}
 		}

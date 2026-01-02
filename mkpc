@@ -1,12 +1,32 @@
-#!/bin/sh
-cat <<EOF > $1
+#!/usr/bin/env sh
+
+set -e
+
+: "${PREFIX:=/usr/local}"
+
+out=$1
+
+[ -n "$out" ]
+
+cat <<EOF > "$out"
+
 prefix=$PREFIX
+
 libdir=\${prefix}/lib
+
 includedir=\${prefix}/include
 
-Name: mrsh
+
+
+Name: lsh
+
 Description: POSIX shell library
+
 Version: 0.0.0
-Libs: -L\${libdir} -lmrsh
+
+Libs: -L\${libdir} -llsh
+
 Cflags: -I\${includedir}
+
 EOF
+

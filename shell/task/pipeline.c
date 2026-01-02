@@ -5,10 +5,7 @@
 #include <unistd.h>
 #include "shell/task.h"
 
-/**
- * Put the process into its job's process group. This has to be done both in the
- * parent and the child because of potential race conditions.
- */
+
 static struct mrsh_process *init_child(struct mrsh_context *ctx, pid_t pid) {
 	struct mrsh_process *proc = process_create(ctx->state, pid);
 	if (ctx->state->options & MRSH_OPT_MONITOR) {
@@ -24,7 +21,7 @@ static struct mrsh_process *init_child(struct mrsh_context *ctx, pid_t pid) {
 int run_pipeline(struct mrsh_context *ctx, struct mrsh_pipeline *pl) {
 	struct mrsh_state_priv *priv = state_get_priv(ctx->state);
 
-	// Create a new sub-context, because we want one job per pipeline.
+	
 	struct mrsh_context child_ctx = *ctx;
 	if (child_ctx.job == NULL) {
 		child_ctx.job = job_create(ctx->state, &pl->and_or_list.node);
@@ -52,8 +49,8 @@ int run_pipeline(struct mrsh_context *ctx, struct mrsh_pipeline *pl) {
 				return TASK_STATUS_ERROR;
 			}
 
-			// We'll use the write end of the pipe as stdout, the read end will
-			// be used as stdin by the next command
+			
+			
 			assert(next_stdin == -1 && cur_stdout == -1);
 			next_stdin = fds[0];
 			cur_stdout = fds[1];

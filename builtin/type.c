@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include <mrsh/builtin.h>
+#include <lsh/builtin.h>
 #include <shell/path.h>
 #include <stdlib.h>
 #include "builtin.h"
