@@ -28,6 +28,7 @@ int main(int argc, char *argv[]) {
 	if (!mrsh_populate_env(state, environ)) {
 		return 1;
 	}
+	mrsh_env_set(state, "PATH", "/bin", MRSH_VAR_ATTRIB_EXPORT);
 
 	struct mrsh_buffer parser_buffer = {0};
 	struct mrsh_parser *parser;

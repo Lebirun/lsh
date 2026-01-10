@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <lsh/shell.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,6 +12,21 @@
 #include "shell/path.h"
 
 static const char cd_usage[] = "usage: cd [-L|-P] [-|directory]\n";
+
+static bool should_use_cdpath(const char *path) {
+	if (strchr(path, '/') != NULL) {
+		return false;
+	}
+	if (path[0] == '.') {
+		if (path[1] == '\0' || path[1] == '/') {
+			return false;
+		}
+		if (path[1] == '.' && (path[2] == '\0' || path[2] == '/')) {
+			return false;
+		}
+	}
+	return path[0] != '/';
+}
 
 static int cd(struct mrsh_state *state, const char *path) {
 	const char *oldPWD = mrsh_env_get(state, "PWD", NULL);
@@ -32,7 +48,9 @@ static int cd(struct mrsh_state *state, const char *path) {
 
 static int isdir(char *path) {
 	struct stat s;
-	stat(path, &s);
+	if (stat(path, &s) != 0) {
+		return 0;
+	}
 	return S_ISDIR(s.st_mode);
 }
 
@@ -89,8 +107,7 @@ int builtin_cd(struct mrsh_state *state, int argc, char *argv[]) {
 		return 0;
 	}
 	
-	if (curpath[0] != '/' && strncmp(curpath, "./", 2) != 0 &&
-			strncmp(curpath, "../", 3) != 0) {
+	if (should_use_cdpath(curpath)) {
 		const char *_cdpath = mrsh_env_get(state, "CDPATH", NULL);
 		char *cdpath = NULL;
 		if (_cdpath) {
