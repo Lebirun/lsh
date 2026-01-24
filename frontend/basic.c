@@ -14,6 +14,7 @@ void interactive_init(struct mrsh_state *state) {
 
 size_t interactive_next(struct mrsh_state *state,
 		char **line, const char *prompt) {
+	(void)state;
 	fprintf(stderr, "%s", prompt);
 	size_t len = 0;
 	char *_line = NULL;
