@@ -29,6 +29,9 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 	mrsh_env_set(state, "PATH", "/bin", MRSH_VAR_ATTRIB_EXPORT);
+	if (!mrsh_env_get(state, "TERM", NULL)) {
+		mrsh_env_set(state, "TERM", "linux", MRSH_VAR_ATTRIB_EXPORT);
+	}
 
 	struct mrsh_buffer parser_buffer = {0};
 	struct mrsh_parser *parser;
