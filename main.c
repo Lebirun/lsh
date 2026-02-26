@@ -28,7 +28,7 @@ int main(int argc, char *argv[]) {
 	if (!mrsh_populate_env(state, environ)) {
 		return 1;
 	}
-	mrsh_env_set(state, "PATH", "/bin", MRSH_VAR_ATTRIB_EXPORT);
+	mrsh_env_set(state, "PATH", "/bin:/sbin", MRSH_VAR_ATTRIB_EXPORT);
 	if (!mrsh_env_get(state, "TERM", NULL)) {
 		mrsh_env_set(state, "TERM", "linux", MRSH_VAR_ATTRIB_EXPORT);
 	}
