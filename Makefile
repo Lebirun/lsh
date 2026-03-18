@@ -14,7 +14,7 @@ include $(OUTDIR)/config.mk
 
 
 
-AR = i686-elf-ar
+AR = x86_64-elf-ar
 
 
 
@@ -118,62 +118,6 @@ include $(OUTDIR)/cppcache
 
 
 lsh_objects ?= $(OUTDIR)/main.o $(OUTDIR)/frontend/basic.o
-
-
-
-
-
-
-
-$(OUTDIR)/main.o: main.c
-
-
-
-	@mkdir -p $$(dirname "$@")
-
-
-
-	@printf 'CC     $@\n'
-
-
-
-	@touch $(OUTDIR)/cppcache
-
-
-
-	@grep $< $(OUTDIR)/cppcache >/dev/null || $(CPP) $(INCLUDE) -MM -MT $@ $< >> $(OUTDIR)/cppcache
-
-
-
-	@$(CC) -c $(CFLAGS) $(INCLUDE) -o $@ $<
-
-
-
-
-
-
-
-$(OUTDIR)/frontend/basic.o: frontend/basic.c
-
-
-
-	@mkdir -p $$(dirname "$@")
-
-
-
-	@printf 'CC     $@\n'
-
-
-
-	@touch $(OUTDIR)/cppcache
-
-
-
-	@grep $< $(OUTDIR)/cppcache >/dev/null || $(CPP) $(INCLUDE) -MM -MT $@ $< >> $(OUTDIR)/cppcache
-
-
-
-	@$(CC) -c $(CFLAGS) $(INCLUDE) -o $@ $<
 
 
 
