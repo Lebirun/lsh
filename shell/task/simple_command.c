@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #include "shell/shell.h"
 #include "shell/path.h"
@@ -36,23 +37,55 @@ static struct mrsh_process *init_child(struct mrsh_context *ctx, pid_t pid) {
 	return proc;
 }
 
+static int wait_foreground_pid(pid_t pid) {
+	int stat;
+	pid_t ret;
+
+	for (;;) {
+		ret = waitpid(pid, &stat, 0);
+		if (ret < 0) {
+			if (errno == EINTR) {
+				continue;
+			}
+			fprintf(stderr, "waitpid(%d): %s\n", pid, strerror(errno));
+			return TASK_STATUS_ERROR;
+		}
+		if (ret == pid) {
+			break;
+		}
+	}
+
+	if (WIFEXITED(stat)) {
+		return WEXITSTATUS(stat);
+	}
+	if (WIFSIGNALED(stat)) {
+		return 129;
+	}
+	return TASK_STATUS_ERROR;
+}
+
 static int run_process(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
 		char **argv) {
 	struct mrsh_state *state = ctx->state;
 	struct mrsh_state_priv *priv = state_get_priv(state);
+	char *path;
+	pid_t pid;
+	struct mrsh_process *process;
+	int ret;
 
 	
-	assert(ctx->job != NULL);
+	assert(ctx->job != NULL || !(state->options & MRSH_OPT_MONITOR));
 
-	char *path = expand_path(ctx->state, argv[0], true, false);
+	path = expand_path(ctx->state, argv[0], true, false);
 	if (!path) {
 		fprintf(stderr, "%s: not found\n", argv[0]);
 		return 127;
 	}
 
-	pid_t pid = fork();
+	pid = fork();
 	if (pid < 0) {
 		perror("fork");
+		free(path);
 		return TASK_STATUS_ERROR;
 	} else if (pid == 0) {
 		init_child(ctx, getpid());
@@ -107,8 +140,13 @@ static int run_process(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
 
 	free(path);
 
-	struct mrsh_process *process = init_child(ctx, pid);
-	return job_wait_process(process);
+	if (!(state->options & MRSH_OPT_MONITOR)) {
+		return wait_foreground_pid(pid);
+	}
+
+	process = init_child(ctx, pid);
+	ret = job_wait_process(process);
+	return ret;
 }
 
 struct saved_fd {
@@ -235,33 +273,46 @@ static struct mrsh_simple_command *copy_simple_command(
 int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc) {
 	struct mrsh_state *state = ctx->state;
 	struct mrsh_state_priv *priv = state_get_priv(state);
+	struct mrsh_array assignments;
+	struct mrsh_array args;
+	struct mrsh_word *arg;
+	struct mrsh_assignment *assign;
+	struct mrsh_io_redirect *redir;
+	struct mrsh_word **line_word_ptr;
+	char **argv;
+	int argc;
+	const char *argv_0;
+	char *ps4;
+	const struct mrsh_function *fn_def;
+	struct mrsh_command *body;
+	int ret;
+	size_t i;
+	size_t j;
 
 	if (sc->name == NULL) {
 		
 		
-		struct mrsh_array assignments = {0};
+		memset(&assignments, 0, sizeof(assignments));
 		mrsh_array_reserve(&assignments, sc->assignments.len);
-		for (size_t i = 0; i < sc->assignments.len; ++i) {
-			struct mrsh_assignment *assign = sc->assignments.data[i];
+		for (i = 0; i < sc->assignments.len; ++i) {
+			assign = sc->assignments.data[i];
 			mrsh_array_add(&assignments, mrsh_assignment_copy(assign));
 		}
 
-		int ret = expand_assignments(ctx, &assignments);
-		if (ret < 0) {
-			return ret;
+		ret = expand_assignments(ctx, &assignments);
+		if (ret >= 0) {
+			ret = run_assignments(ctx, &assignments);
 		}
 
-		ret = run_assignments(ctx, &assignments);
-		if (ret < 0) {
-			return ret;
-		}
-
-		for (size_t i = 0; i < assignments.len; ++i) {
-			struct mrsh_assignment *assign = assignments.data[i];
+		for (i = 0; i < assignments.len; ++i) {
+			assign = assignments.data[i];
 			mrsh_assignment_destroy(assign);
 		}
 		mrsh_array_finish(&assignments);
 
+		if (ret < 0) {
+			return ret;
+		}
 		return 0;
 	}
 
@@ -269,16 +320,16 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 	
 	sc = copy_simple_command(sc);
 
-	struct mrsh_array args = {0};
-	int ret = expand_word(ctx, sc->name, &args);
+	memset(&args, 0, sizeof(args));
+	ret = expand_word(ctx, sc->name, &args);
 	if (ret < 0) {
-		return ret;
+		goto cleanup;
 	}
-	for (size_t i = 0; i < sc->arguments.len; ++i) {
-		struct mrsh_word *arg = sc->arguments.data[i];
+	for (i = 0; i < sc->arguments.len; ++i) {
+		arg = sc->arguments.data[i];
 		ret = expand_word(ctx, arg, &args);
 		if (ret < 0) {
-			return ret;
+			goto cleanup;
 		}
 	}
 	assert(args.len > 0);
@@ -286,35 +337,34 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 
 	ret = expand_assignments(ctx, &sc->assignments);
 	if (ret < 0) {
-		return ret;
+		goto cleanup;
 	}
 
-	for (size_t i = 0; i < sc->io_redirects.len; ++i) {
-		struct mrsh_io_redirect *redir = sc->io_redirects.data[i];
+	for (i = 0; i < sc->io_redirects.len; ++i) {
+		redir = sc->io_redirects.data[i];
 		expand_tilde(state, &redir->name, false);
 		ret = run_word(ctx, &redir->name);
 		if (ret < 0) {
-			return ret;
+			goto cleanup;
 		}
-		for (size_t j = 0; j < redir->here_document.len; ++j) {
-			struct mrsh_word **line_word_ptr =
-				(struct mrsh_word **)&redir->here_document.data[j];
+		for (j = 0; j < redir->here_document.len; ++j) {
+			line_word_ptr = (struct mrsh_word **)&redir->here_document.data[j];
 			expand_tilde(state, line_word_ptr, false);
 			ret = run_word(ctx, line_word_ptr);
 			if (ret < 0) {
-				return ret;
+				goto cleanup;
 			}
 		}
 	}
 
-	char **argv = (char **)args.data;
-	int argc = args.len - 1; 
-	const char *argv_0 = argv[0];
+	argv = (char **)args.data;
+	argc = args.len - 1;
+	argv_0 = argv[0];
 
 	if ((state->options & MRSH_OPT_XTRACE)) {
-		char *ps4 = mrsh_get_ps4(state);
+		ps4 = mrsh_get_ps4(state);
 		fprintf(stderr, "%s", ps4);
-		for (int i = 0; i < argc; ++i) {
+		for (i = 0; i < (size_t)argc; ++i) {
 			fprintf(stderr, "%s%s", i > 0 ? " " : "", argv[i]);
 		}
 		fprintf(stderr, "\n");
@@ -322,13 +372,12 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 	}
 
 	ret = -1;
-	const struct mrsh_function *fn_def =
-		mrsh_hashtable_get(&priv->functions, argv_0);
+	fn_def = mrsh_hashtable_get(&priv->functions, argv_0);
 	if (fn_def != NULL) {
 		push_frame(state, argc, (const char **)argv);
 		
 		
-		struct mrsh_command *body = mrsh_command_copy(fn_def->body);
+		body = mrsh_command_copy(fn_def->body);
 		ret = run_command(ctx, body);
 		mrsh_command_destroy(body);
 		pop_frame(state);
@@ -338,8 +387,9 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 		ret = run_process(ctx, sc, argv);
 	}
 
+cleanup:
 	mrsh_command_destroy(&sc->command);
-	for (size_t i = 0; i < args.len; ++i) {
+	for (i = 0; i < args.len; ++i) {
 		free(args.data[i]);
 	}
 	mrsh_array_finish(&args);

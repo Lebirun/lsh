@@ -87,14 +87,21 @@ static void swap_words(struct mrsh_word **word_ptr, struct mrsh_word *new_word) 
 
 static int run_word_command(struct mrsh_context *ctx, struct mrsh_word **word_ptr) {
 	struct mrsh_word_command *wc = mrsh_word_get_command(*word_ptr);
-
+	struct mrsh_process *process;
+	struct mrsh_buffer buf;
+	struct mrsh_word_string *ws;
+	ssize_t i;
+	pid_t pid;
 	int fds[2];
+	int child_fd;
+	int ret;
+
 	if (pipe(fds) != 0) {
 		perror("pipe");
 		return TASK_STATUS_ERROR;
 	}
 
-	pid_t pid = fork();
+	pid = fork();
 	if (pid < 0) {
 		perror("fork");
 		close(fds[0]);
@@ -125,32 +132,35 @@ static int run_word_command(struct mrsh_context *ctx, struct mrsh_word **word_pt
 		exit(ctx->state->exit >= 0 ? ctx->state->exit : 0);
 	}
 
-	struct mrsh_process *process = process_create(ctx->state, pid);
+	process = process_create(ctx->state, pid);
 
 	close(fds[1]);
-	int child_fd = fds[0];
+	child_fd = fds[0];
 
-	struct mrsh_buffer buf = {0};
+	memset(&buf, 0, sizeof(buf));
 	if (!buffer_read_from(&buf, child_fd)) {
 		mrsh_buffer_finish(&buf);
 		close(child_fd);
-		return TASK_STATUS_ERROR;
+		ret = job_wait_process(process);
+		process_destroy(process);
+		return ret < 0 ? ret : TASK_STATUS_ERROR;
 	}
 	mrsh_buffer_append_char(&buf, '\0');
 	close(child_fd);
 
 	
-	ssize_t i = buf.len - 2;
+	i = buf.len - 2;
 	while (i >= 0 && buf.data[i] == '\n') {
 		buf.data[i] = '\0';
 		--i;
 	}
 
-	struct mrsh_word_string *ws =
-		mrsh_word_string_create(mrsh_buffer_steal(&buf), false);
+	ws = mrsh_word_string_create(mrsh_buffer_steal(&buf), false);
 	ws->split_fields = true;
 	swap_words(word_ptr, &ws->word);
-	return job_wait_process(process);
+	ret = job_wait_process(process);
+	process_destroy(process);
+	return ret;
 }
 
 static const char *parameter_get_value(struct mrsh_state *state,

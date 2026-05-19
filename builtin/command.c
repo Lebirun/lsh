@@ -59,20 +59,26 @@ static int verify_command(struct mrsh_state *state, const char *command_name,
 
 static int run_command(struct mrsh_state *state, int argc, char *argv[],
 		bool default_path) {
+	char *path;
+	pid_t pid;
+	struct mrsh_process *proc;
+	int ret;
+
 	if (mrsh_has_builtin(argv[0])) {
 		return mrsh_run_builtin(state, argc - _mrsh_optind, &argv[_mrsh_optind]);
 	}
 
-	char *path = expand_path(state, argv[0], true, default_path);
+	path = expand_path(state, argv[0], true, default_path);
 	if (path == NULL) {
 		fprintf(stderr, "%s: not found\n", argv[0]);
 		return 127;
 	}
 
 	
-	pid_t pid = fork();
+	pid = fork();
 	if (pid < 0) {
 		perror("fork");
+		free(path);
 		return 126;
 	} else if (pid == 0) {
 		execv(path, argv);
@@ -84,8 +90,10 @@ static int run_command(struct mrsh_state *state, int argc, char *argv[],
 
 	free(path);
 
-	struct mrsh_process *proc = process_create(state, pid);
-	return job_wait_process(proc);
+	proc = process_create(state, pid);
+	ret = job_wait_process(proc);
+	process_destroy(proc);
+	return ret;
 }
 
 int builtin_command(struct mrsh_state *state, int argc, char *argv[]) {

@@ -14,8 +14,11 @@
 
 static int run_subshell(struct mrsh_context *ctx, struct mrsh_array *array) {
 	struct mrsh_state_priv *priv = state_get_priv(ctx->state);
+	struct mrsh_process *proc;
+	pid_t pid;
+	int ret;
 
-	pid_t pid = fork();
+	pid = fork();
 	if (pid < 0) {
 		perror("fork");
 		return TASK_STATUS_ERROR;
@@ -49,8 +52,10 @@ static int run_subshell(struct mrsh_context *ctx, struct mrsh_array *array) {
 		exit(ret);
 	}
 
-	struct mrsh_process *proc = process_create(ctx->state, pid);
-	return job_wait_process(proc);
+	proc = process_create(ctx->state, pid);
+	ret = job_wait_process(proc);
+	process_destroy(proc);
+	return ret;
 }
 
 static int run_if_clause(struct mrsh_context *ctx, struct mrsh_if_clause *ic) {
@@ -132,19 +137,29 @@ interrupt:
 static int run_for_clause(struct mrsh_context *ctx, struct mrsh_for_clause *fc) {
 	struct mrsh_call_frame_priv *frame_priv =
 		call_frame_get_priv(ctx->state->frame);
-	int loop_num = ++frame_priv->nloops;
+	int loop_num;
+	struct mrsh_array fields;
+	struct mrsh_word *word;
+	int loop_ret;
+	int ret;
+	bool break_loop;
+	size_t word_index;
+	size_t i;
 
-	struct mrsh_array fields = {0};
-	for (size_t i = 0; i < fc->word_list.len; i++) {
-		struct mrsh_word *word = fc->word_list.data[i];
-		int ret = expand_word(ctx, word, &fields);
+	loop_num = ++frame_priv->nloops;
+	break_loop = false;
+	memset(&fields, 0, sizeof(fields));
+	for (i = 0; i < fc->word_list.len; i++) {
+		word = fc->word_list.data[i];
+		ret = expand_word(ctx, word, &fields);
 		if (ret < 0) {
-			return ret;
+			loop_ret = ret;
+			goto cleanup;
 		}
 	}
 
-	int loop_ret = 0;
-	size_t word_index = 0;
+	loop_ret = 0;
+	word_index = 0;
 	while (ctx->state->exit == -1) {
 		if (word_index == fields.len) {
 			break;
@@ -158,7 +173,7 @@ static int run_for_clause(struct mrsh_context *ctx, struct mrsh_for_clause *fc) 
 		if (loop_ret == TASK_STATUS_INTERRUPTED) {
 			goto interrupt;
 		} else if (loop_ret < 0) {
-			return loop_ret;
+			goto cleanup;
 		}
 
 		continue;
@@ -168,7 +183,7 @@ interrupt:
 			loop_ret = TASK_STATUS_INTERRUPTED; 
 			break;
 		}
-		bool break_loop = false;
+		break_loop = false;
 		switch (frame_priv->branch_control) {
 		case MRSH_BRANCH_BREAK:
 		case MRSH_BRANCH_RETURN:
@@ -184,7 +199,8 @@ interrupt:
 		}
 	}
 
-	for (size_t i = 0; i < fields.len; i++) {
+cleanup:
+	for (i = 0; i < fields.len; i++) {
 		free(fields.data[i]);
 	}
 	mrsh_array_finish(&fields);

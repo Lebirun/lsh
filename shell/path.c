@@ -11,58 +11,74 @@
 
 char *expand_path(struct mrsh_state *state, const char *file, bool exec,
 		bool default_path) {
+	const char *_pathe;
+	char pathe_buf[512];
+	char candidate[512];
+	const char *start;
+	const char *end;
+	size_t dir_len;
+	size_t file_len;
+	size_t total_len;
+	size_t pathe_size;
+	bool slash;
+
 	if (strchr(file, '/')) {
 		return strdup(file);
 	}
 
-	char *pathe;
+	_pathe = NULL;
 	if (!default_path) {
-		const char *_pathe = mrsh_env_get(state, "PATH", NULL);
+		_pathe = mrsh_env_get(state, "PATH", NULL);
 		if (!_pathe) {
 			return NULL;
 		}
-		pathe = strdup(_pathe);
-		if (!pathe) {
-			return NULL;
-		}
 	} else {
-		size_t pathe_size = confstr(_CS_PATH, NULL, 0);
+		pathe_size = confstr(_CS_PATH, NULL, 0);
 		if (pathe_size == 0) {
 			return NULL;
 		}
-		pathe = malloc(pathe_size);
-		if (pathe == NULL) {
+		if (pathe_size > sizeof(pathe_buf)) {
 			return NULL;
 		}
-		if (confstr(_CS_PATH, pathe, pathe_size) != pathe_size) {
-			free(pathe);
+		if (confstr(_CS_PATH, pathe_buf, pathe_size) != pathe_size) {
 			return NULL;
 		}
+		_pathe = pathe_buf;
 	}
 
-	char *path = NULL;
-	char *basedir = strtok(pathe, ":");
-	while (basedir != NULL) {
-		size_t blen = strlen(basedir);
-		if (blen == 0) {
+	file_len = strlen(file);
+	start = _pathe;
+	while (start && *start) {
+		end = start;
+		while (*end && *end != ':')
+			end++;
+		dir_len = (size_t)(end - start);
+		if (dir_len == 0) {
 			goto next;
 		}
-		bool slash = basedir[blen - 1] == '/';
-		size_t n = snprintf(NULL, 0, "%s%s%s", basedir, slash ? "" : "/", file);
-		path = realloc(path, n + 1);
-		if (path == NULL) {
+		slash = start[dir_len - 1] == '/';
+		total_len = dir_len + (slash ? 0 : 1) + file_len;
+		if (total_len >= sizeof(candidate)) {
 			goto next;
 		}
-		snprintf(path, n + 1, "%s%s%s", basedir, slash ? "" : "/", file);
-		if (access(path, exec ? X_OK : R_OK) != -1) {
-			free(pathe);
-			return path;
+		memcpy(candidate, start, dir_len);
+		if (!slash) {
+			candidate[dir_len] = '/';
+			memcpy(candidate + dir_len + 1, file, file_len);
+		} else {
+			memcpy(candidate + dir_len, file, file_len);
+		}
+		candidate[total_len] = '\0';
+		if (access(candidate, exec ? X_OK : R_OK) != -1) {
+			return strdup(candidate);
 		}
 next:
-		basedir = strtok(NULL, ":");
+		if (*end == ':') {
+			start = end + 1;
+		} else {
+			break;
+		}
 	}
-	free(path);
-	free(pathe);
 	return NULL;
 }
 

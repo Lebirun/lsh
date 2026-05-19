@@ -126,15 +126,41 @@ struct mrsh_state_priv *state_get_priv(struct mrsh_state *state) {
 void mrsh_env_set(struct mrsh_state *state,
 		const char *key, const char *value, uint32_t attribs) {
 	struct mrsh_state_priv *priv = state_get_priv(state);
+	struct mrsh_variable *var;
+	char *new_value;
+	size_t old_len;
+	size_t new_len;
 
-	struct mrsh_variable *var = calloc(1, sizeof(struct mrsh_variable));
+	var = mrsh_hashtable_get(&priv->variables, key);
+	if (var) {
+		new_len = strlen(value);
+		old_len = strlen(var->value);
+		if (new_len <= old_len) {
+			memcpy(var->value, value, new_len + 1);
+			var->attribs = attribs;
+			return;
+		}
+		new_value = strdup(value);
+		if (!new_value) {
+			return;
+		}
+		free(var->value);
+		var->value = new_value;
+		var->attribs = attribs;
+		return;
+	}
+
+	var = calloc(1, sizeof(struct mrsh_variable));
 	if (!var) {
 		return;
 	}
 	var->value = strdup(value);
+	if (!var->value) {
+		free(var);
+		return;
+	}
 	var->attribs = attribs;
-	struct mrsh_variable *old = mrsh_hashtable_set(&priv->variables, key, var);
-	variable_destroy(old);
+	mrsh_hashtable_set(&priv->variables, key, var);
 }
 
 void mrsh_env_unset(struct mrsh_state *state, const char *key) {
