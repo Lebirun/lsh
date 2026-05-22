@@ -87,7 +87,7 @@ bool set_job_control_traps(struct mrsh_state *state, bool enabled) {
 
 	for (size_t i = 0; i < ignored_job_control_sigs_len; i++) {
 		int sig = ignored_job_control_sigs[i];
-		struct mrsh_trap *trap = &priv->traps[i];
+		struct mrsh_trap *trap = &priv->traps[sig];
 
 		struct sigaction sa = {0};
 		if (enabled) {

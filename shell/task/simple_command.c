@@ -88,9 +88,12 @@ static int run_process(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
 		free(path);
 		return TASK_STATUS_ERROR;
 	} else if (pid == 0) {
+		priv->child = true;
 		init_child(ctx, getpid());
 		if (state->options & MRSH_OPT_MONITOR) {
 			init_job_child_process(state);
+		} else {
+			set_job_control_traps(state, false);
 		}
 
 		for (size_t i = 0; i < sc->assignments.len; ++i) {
