@@ -72,6 +72,7 @@ static void array_remove(struct mrsh_array *array, size_t i) {
 struct mrsh_job *job_create(struct mrsh_state *state,
 		const struct mrsh_node *node) {
 	struct mrsh_state_priv *priv = state_get_priv(state);
+	struct mrsh_job *job;
 
 	int id = 1;
 	for (size_t i = 0; i < priv->jobs.len; ++i) {
@@ -81,14 +82,23 @@ struct mrsh_job *job_create(struct mrsh_state *state,
 		}
 	}
 
-	struct mrsh_job *job = calloc(1, sizeof(struct mrsh_job));
+	job = calloc(1, sizeof(struct mrsh_job));
 	job->state = state;
-	job->node = mrsh_node_copy(node);
+	if (node != NULL) {
+		job->node = mrsh_node_copy(node);
+	}
 	job->pgid = -1;
 	job->job_id = id;
 	job->last_status = TASK_STATUS_WAIT;
 	mrsh_array_add(&priv->jobs, job);
 	return job;
+}
+
+void job_set_node(struct mrsh_job *job, const struct mrsh_node *node) {
+	if (job == NULL || node == NULL || job->node != NULL) {
+		return;
+	}
+	job->node = mrsh_node_copy(node);
 }
 
 void job_destroy(struct mrsh_job *job) {
@@ -113,7 +123,9 @@ void job_destroy(struct mrsh_job *job) {
 		process_destroy(job->processes.data[j]);
 	}
 	mrsh_array_finish(&job->processes);
-	mrsh_node_destroy(job->node);
+	if (job->node != NULL) {
+		mrsh_node_destroy(job->node);
+	}
 	free(job);
 }
 

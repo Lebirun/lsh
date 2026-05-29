@@ -26,6 +26,7 @@ struct mrsh_job {
 
 struct mrsh_job *job_create(struct mrsh_state *state,
 	const struct mrsh_node *node);
+void job_set_node(struct mrsh_job *job, const struct mrsh_node *node);
 void job_destroy(struct mrsh_job *job);
 
 void job_add_process(struct mrsh_job *job, struct mrsh_process *proc);

@@ -25,18 +25,21 @@ int run_pipeline(struct mrsh_context *ctx, struct mrsh_pipeline *pl) {
 	struct mrsh_command *cmd;
 	struct mrsh_process *proc;
 	int created_job;
+	int status;
 	int next_stdin;
 	int cur_stdin;
 	int cur_stdout;
 	int fds[2];
 	pid_t pid;
 	int ret;
+	const struct mrsh_node *job_node;
 	size_t i;
 
 	child_ctx = *ctx;
 	created_job = 0;
 	if (child_ctx.job == NULL && (ctx->state->options & MRSH_OPT_MONITOR)) {
-		child_ctx.job = job_create(ctx->state, &pl->and_or_list.node);
+		job_node = ctx->background ? &pl->and_or_list.node : NULL;
+		child_ctx.job = job_create(ctx->state, job_node);
 		created_job = 1;
 	}
 
@@ -46,9 +49,13 @@ int run_pipeline(struct mrsh_context *ctx, struct mrsh_pipeline *pl) {
 		if (pl->bang && ret >= 0) {
 			ret = !ret;
 		}
-		if (created_job && !(ctx->state->options & MRSH_OPT_MONITOR) &&
-				!ctx->background) {
-			job_destroy(child_ctx.job);
+		if (created_job && !ctx->background) {
+			status = job_poll(child_ctx.job);
+			if (status >= 0 || ret == TASK_STATUS_ERROR) {
+				job_destroy(child_ctx.job);
+			} else {
+				job_set_node(child_ctx.job, &pl->and_or_list.node);
+			}
 		}
 		return ret;
 	}
@@ -160,11 +167,15 @@ cleanup:
 	if (cur_stdout >= 0) {
 		close(cur_stdout);
 	}
-	mrsh_array_finish(&procs);
-	if (created_job && !(ctx->state->options & MRSH_OPT_MONITOR) &&
-			!ctx->background) {
-		job_destroy(child_ctx.job);
+	if (created_job && !ctx->background) {
+		status = job_poll(child_ctx.job);
+		if (status >= 0 || ret == TASK_STATUS_ERROR) {
+			job_destroy(child_ctx.job);
+		} else {
+			job_set_node(child_ctx.job, &pl->and_or_list.node);
+		}
 	}
+	mrsh_array_finish(&procs);
 	if (pl->bang && ret >= 0) {
 		ret = !ret;
 	}

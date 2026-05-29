@@ -405,12 +405,14 @@ int run_command_list_array(struct mrsh_context *ctx, struct mrsh_array *array) {
 static void show_job(struct mrsh_job *job, struct mrsh_job *current,
 		struct mrsh_job *previous, bool r) {
 	char curprev = ' ';
+	char *cmd;
+
 	if (job == current) {
 		curprev = '+';
 	} else if (job == previous) {
 		curprev = '-';
 	}
-	char *cmd = mrsh_node_format(job->node);
+	cmd = job->node ? mrsh_node_format(job->node) : strdup("");
 	fprintf(stderr, "[%d] %c %s %s\n", job->job_id, curprev,
 		job_state_str(job, r), cmd);
 	free(cmd);
