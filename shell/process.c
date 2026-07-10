@@ -19,18 +19,12 @@ struct mrsh_process *process_create(struct mrsh_state *state, pid_t pid) {
 	return proc;
 }
 
-static void array_remove(struct mrsh_array *array, size_t i) {
-	memmove(&array->data[i], &array->data[i + 1],
-		(array->len - i - 1) * sizeof(void *));
-	--array->len;
-}
-
 void process_destroy(struct mrsh_process *proc) {
 	struct mrsh_state_priv *priv = state_get_priv(proc->state);
 
 	for (size_t i = 0; i < priv->processes.len; ++i) {
 		if (priv->processes.data[i] == proc) {
-			array_remove(&priv->processes, i);
+			mrsh_array_remove(&priv->processes, i);
 			break;
 		}
 	}

@@ -19,18 +19,21 @@ void function_destroy(struct mrsh_function *fn) {
 }
 
 struct mrsh_state *mrsh_state_create(void) {
-	struct mrsh_state_priv *priv = calloc(1, sizeof(*priv));
+	struct mrsh_state_priv *priv;
+	struct mrsh_state *state;
+	struct mrsh_call_frame_priv *frame_priv;
+
+	priv = calloc(1, sizeof(*priv));
 	if (priv == NULL) {
 		return NULL;
 	}
 
 	priv->term_fd = STDIN_FILENO;
 
-	struct mrsh_state *state = &priv->pub;
+	state = &priv->pub;
 	state->exit = -1;
 
-	struct mrsh_call_frame_priv *frame_priv =
-		calloc(1, sizeof(struct mrsh_call_frame_priv));
+	frame_priv = calloc(1, sizeof(*frame_priv));
 	if (frame_priv == NULL) {
 		free(priv);
 		return NULL;
@@ -62,8 +65,22 @@ static void variable_destroy(struct mrsh_variable *var) {
 	if (!var) {
 		return;
 	}
-	free(var->value);
 	free(var);
+}
+
+static struct mrsh_variable *variable_create(const char *value,
+		uint32_t attribs) {
+	struct mrsh_variable *var;
+	size_t value_len;
+
+	value_len = strlen(value);
+	var = malloc(sizeof(*var) + value_len + 1);
+	if (var == NULL) {
+		return NULL;
+	}
+	var->attribs = attribs;
+	memcpy(var->value, value, value_len + 1);
+	return var;
 }
 
 static void state_var_finish_iterator(const char *key, void *value,
@@ -80,7 +97,9 @@ static void state_fn_finish_iterator(const char *key, void *value, void *_) {
 }
 
 static void call_frame_destroy(struct mrsh_call_frame *frame) {
-	for (int i = 0; i < frame->argc; ++i) {
+	int i;
+
+	for (i = 0; i < frame->argc; ++i) {
 		free(frame->argv[i]);
 	}
 	free(frame->argv);
@@ -88,7 +107,13 @@ static void call_frame_destroy(struct mrsh_call_frame *frame) {
 }
 
 void mrsh_state_destroy(struct mrsh_state *state) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
+	struct mrsh_state_priv *priv;
+	struct mrsh_call_frame *frame;
+	struct mrsh_call_frame *prev;
+	struct mrsh_trap *trap;
+	struct mrsh_trap *next_trap;
+
+	priv = state_get_priv(state);
 	if (priv->job_control) {
 		broadcast_sighup_to_jobs(state);
 	}
@@ -107,14 +132,18 @@ void mrsh_state_destroy(struct mrsh_state *state) {
 		process_destroy(priv->processes.data[priv->processes.len - 1]);
 	}
 	mrsh_array_finish(&priv->processes);
-	struct mrsh_call_frame *frame = state->frame;
+	frame = state->frame;
 	while (frame) {
-		struct mrsh_call_frame *prev = frame->prev;
+		prev = frame->prev;
 		call_frame_destroy(frame);
 		frame = prev;
 	}
-	for (size_t i = 0; i < MRSH_NSIG; i++) {
-		mrsh_program_destroy(priv->traps[i].program);
+	trap = priv->traps;
+	while (trap != NULL) {
+		next_trap = trap->next;
+		mrsh_program_destroy(trap->program);
+		free(trap);
+		trap = next_trap;
 	}
 	free(state);
 }
@@ -127,7 +156,8 @@ void mrsh_env_set(struct mrsh_state *state,
 		const char *key, const char *value, uint32_t attribs) {
 	struct mrsh_state_priv *priv = state_get_priv(state);
 	struct mrsh_variable *var;
-	char *new_value;
+	struct mrsh_variable *new_var;
+	struct mrsh_variable *old_var;
 	size_t old_len;
 	size_t new_len;
 
@@ -135,32 +165,29 @@ void mrsh_env_set(struct mrsh_state *state,
 	if (var) {
 		new_len = strlen(value);
 		old_len = strlen(var->value);
-		if (new_len <= old_len) {
+		if (value == var->value || new_len == old_len) {
 			memcpy(var->value, value, new_len + 1);
 			var->attribs = attribs;
 			return;
 		}
-		new_value = strdup(value);
-		if (!new_value) {
+		new_var = variable_create(value, attribs);
+		if (new_var == NULL) {
 			return;
 		}
-		free(var->value);
-		var->value = new_value;
-		var->attribs = attribs;
+		old_var = mrsh_hashtable_set(&priv->variables, key, new_var);
+		variable_destroy(old_var);
 		return;
 	}
 
-	var = calloc(1, sizeof(struct mrsh_variable));
-	if (!var) {
+	new_var = variable_create(value, attribs);
+	if (new_var == NULL) {
 		return;
 	}
-	var->value = strdup(value);
-	if (!var->value) {
-		free(var);
+	mrsh_hashtable_set(&priv->variables, key, new_var);
+	if (mrsh_hashtable_get(&priv->variables, key) != new_var) {
+		variable_destroy(new_var);
 		return;
 	}
-	var->attribs = attribs;
-	mrsh_hashtable_set(&priv->variables, key, var);
 }
 
 void mrsh_env_unset(struct mrsh_state *state, const char *key) {
@@ -171,9 +198,11 @@ void mrsh_env_unset(struct mrsh_state *state, const char *key) {
 
 const char *mrsh_env_get(struct mrsh_state *state,
 		const char *key, uint32_t *attribs) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
+	struct mrsh_state_priv *priv;
+	struct mrsh_variable *var;
 
-	struct mrsh_variable *var = mrsh_hashtable_get(&priv->variables, key);
+	priv = state_get_priv(state);
+	var = mrsh_hashtable_get(&priv->variables, key);
 	if (var && attribs) {
 		*attribs = var->attribs;
 	}
@@ -185,10 +214,13 @@ struct mrsh_call_frame_priv *call_frame_get_priv(struct mrsh_call_frame *frame) 
 }
 
 void push_frame(struct mrsh_state *state, int argc, const char *argv[]) {
-	struct mrsh_call_frame_priv *next = calloc(1, sizeof(*next));
+	struct mrsh_call_frame_priv *next;
+	int i;
+
+	next = calloc(1, sizeof(*next));
 	next->pub.argc = argc;
 	next->pub.argv = calloc(argc + 1, sizeof(char *));
-	for (int i = 0; i < argc; ++i) {
+	for (i = 0; i < argc; ++i) {
 		next->pub.argv[i] = strdup(argv[i]);
 	}
 	next->pub.prev = state->frame;
@@ -196,7 +228,9 @@ void push_frame(struct mrsh_state *state, int argc, const char *argv[]) {
 }
 
 void pop_frame(struct mrsh_state *state) {
-	struct mrsh_call_frame *frame = state->frame;
+	struct mrsh_call_frame *frame;
+
+	frame = state->frame;
 	assert(frame->prev != NULL);
 	state->frame = frame->prev;
 	call_frame_destroy(frame);

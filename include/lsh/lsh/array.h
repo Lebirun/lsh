@@ -12,6 +12,7 @@ struct mrsh_array {
 
 bool mrsh_array_reserve(struct mrsh_array *array, size_t size);
 ssize_t mrsh_array_add(struct mrsh_array *array, void *value);
+void mrsh_array_remove(struct mrsh_array *array, size_t index);
 void mrsh_array_finish(struct mrsh_array *array);
 
 #endif

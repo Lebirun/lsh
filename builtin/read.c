@@ -6,16 +6,31 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "builtin.h"
 #include "mrsh_getopt.h"
 
 static const char read_usage[] = "usage: read [-r] var...\n";
 
 int builtin_read(struct mrsh_state *state, int argc, char *argv[]) {
-	bool raw = false;
-
-	_mrsh_optind = 0;
+	struct mrsh_buffer buf;
+	struct mrsh_buffer buf_last;
+	struct mrsh_array fields;
+	struct mrsh_array strs;
+	struct mrsh_word_string *ws;
+	const char *ps2;
+	char *field;
+	ssize_t n_read;
+	size_t i;
+	unsigned char input;
+	bool raw;
+	bool escaped;
+	bool eof;
 	int opt;
+	int c;
+
+	raw = false;
+	_mrsh_optind = 0;
 	while ((opt = _mrsh_getopt(argc, argv, ":r")) != -1) {
 		switch (opt) {
 		case 'r':
@@ -32,10 +47,20 @@ int builtin_read(struct mrsh_state *state, int argc, char *argv[]) {
 		return 1;
 	}
 
-	struct mrsh_buffer buf = {0};
-	bool escaped = false;
-	int c;
-	while ((c = fgetc(stdin)) != EOF) {
+	memset(&buf, 0, sizeof(buf));
+	escaped = false;
+	eof = false;
+	c = 0;
+	while (true) {
+		n_read = read(STDIN_FILENO, &input, 1);
+		if (n_read < 0 && errno == EINTR) {
+			continue;
+		}
+		if (n_read <= 0) {
+			eof = true;
+			break;
+		}
+		c = input;
 		if (!raw && !escaped && c == '\\') {
 			escaped = true;
 			continue;
@@ -43,7 +68,7 @@ int builtin_read(struct mrsh_state *state, int argc, char *argv[]) {
 		if (c == '\n') {
 			if (escaped) {
 				escaped = false;
-				const char *ps2 = mrsh_env_get(state, "PS2", NULL);
+				ps2 = mrsh_env_get(state, "PS2", NULL);
 				fprintf(stderr, "%s", ps2 != NULL ? ps2 : "> ");
 				continue;
 			}
@@ -54,37 +79,35 @@ int builtin_read(struct mrsh_state *state, int argc, char *argv[]) {
 	}
 	mrsh_buffer_append_char(&buf, '\0');
 
-	struct mrsh_array fields = {0};
-
-	struct mrsh_word_string *ws = mrsh_word_string_create(mrsh_buffer_steal(&buf), false);
+	memset(&fields, 0, sizeof(fields));
+	ws = mrsh_word_string_create(mrsh_buffer_steal(&buf), false);
 	split_fields(&fields, &ws->word, mrsh_env_get(state, "IFS", NULL));
 	mrsh_word_destroy(&ws->word);
 
-	struct mrsh_array strs = {0};
+	memset(&strs, 0, sizeof(strs));
 	get_fields_str(&strs, &fields);
-	for (size_t i = 0; i < fields.len; ++i) {
+	for (i = 0; i < fields.len; ++i) {
 		mrsh_word_destroy(fields.data[i]);
 	}
 	mrsh_array_finish(&fields);
 	fields = strs;
 
 	if (fields.len <= (size_t)(argc - _mrsh_optind)) {
-		for (size_t i = 0; i < fields.len; ++i) {
+		for (i = 0; i < fields.len; ++i) {
 			mrsh_env_set(state, argv[_mrsh_optind + i], (char *)fields.data[i], MRSH_VAR_ATTRIB_NONE);
 		}
-		for (size_t i = fields.len; i < (size_t)(argc - _mrsh_optind); ++i) {
+		for (i = fields.len; i < (size_t)(argc - _mrsh_optind); ++i) {
 			mrsh_env_set(state, argv[_mrsh_optind + i], "", MRSH_VAR_ATTRIB_NONE);
 		}
 	} else {
-		for (int i = 0; i < argc - _mrsh_optind - 1; ++i) {
+		for (i = 0; i < (size_t)(argc - _mrsh_optind - 1); ++i) {
 			mrsh_env_set(state, argv[_mrsh_optind + i], (char *)fields.data[i], MRSH_VAR_ATTRIB_NONE);
 		}
-		struct mrsh_buffer buf_last = {0};
-		for (size_t i = (size_t)(argc - _mrsh_optind - 1); i < fields.len; ++i) {
-			char *field = (char *)fields.data[i];
+		memset(&buf_last, 0, sizeof(buf_last));
+		for (i = (size_t)(argc - _mrsh_optind - 1); i < fields.len; ++i) {
+			field = (char *)fields.data[i];
 			mrsh_buffer_append(&buf_last, field, strlen(field));
 			if (i != fields.len - 1) {
-				
 				mrsh_buffer_append_char(&buf_last, ' ');
 			}
 		}
@@ -93,12 +116,12 @@ int builtin_read(struct mrsh_state *state, int argc, char *argv[]) {
 		mrsh_buffer_finish(&buf_last);
 	}
 
-	for (size_t i = 0; i < fields.len; ++i) {
+	for (i = 0; i < fields.len; ++i) {
 		free(fields.data[i]);
 	}
 	mrsh_array_finish(&fields);
 
-	if (c == EOF) {
+	if (eof) {
 		return 1;
 	} else {
 		return 0;

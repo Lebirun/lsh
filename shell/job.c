@@ -63,12 +63,6 @@ bool mrsh_set_job_control(struct mrsh_state *state, bool enabled) {
 	return true;
 }
 
-static void array_remove(struct mrsh_array *array, size_t i) {
-	memmove(&array->data[i], &array->data[i + 1],
-		(array->len - i - 1) * sizeof(void *));
-	--array->len;
-}
-
 struct mrsh_job *job_create(struct mrsh_state *state,
 		const struct mrsh_node *node) {
 	struct mrsh_state_priv *priv = state_get_priv(state);
@@ -114,7 +108,7 @@ void job_destroy(struct mrsh_job *job) {
 
 	for (size_t i = 0; i < priv->jobs.len; ++i) {
 		if (priv->jobs.data[i] == job) {
-			array_remove(&priv->jobs, i);
+			mrsh_array_remove(&priv->jobs, i);
 			break;
 		}
 	}

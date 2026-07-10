@@ -11,9 +11,6 @@
 #include "ast.h"
 #include "parser.h"
 
-#define READ_SIZE 4096
-
-
 const struct symbol operators[] = {
 	{ DLESSDASH, "<<-" },
 	{ AND_IF, "&&" },
@@ -90,14 +87,23 @@ void mrsh_parser_destroy(struct mrsh_parser *parser) {
 }
 
 static ssize_t parser_peek_fd(struct mrsh_parser *parser, size_t size) {
+	char *dst;
+	ssize_t n;
+	size_t n_read;
+	size_t read_size;
+
 	assert(parser->fd >= 0);
 
-	size_t n_read = 0;
+	n_read = 0;
 	while (n_read < size) {
-		char *dst = mrsh_buffer_reserve(&parser->buf, READ_SIZE);
+		read_size = size - n_read;
+		dst = mrsh_buffer_reserve(&parser->buf, read_size);
+		if (dst == NULL) {
+			return -1;
+		}
 
 		errno = 0;
-		ssize_t n = read(parser->fd, dst, READ_SIZE);
+		n = read(parser->fd, dst, read_size);
 		if (n < 0 && errno == EINTR) {
 			continue;
 		} else if (n < 0) {

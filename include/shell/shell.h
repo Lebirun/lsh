@@ -8,8 +8,8 @@
 #include "shell/trap.h"
 
 struct mrsh_variable {
-	char *value;
-	uint32_t attribs; 
+	uint32_t attribs;
+	char value[];
 };
 
 struct mrsh_function {
@@ -31,9 +31,10 @@ struct mrsh_call_frame_priv {
 };
 
 struct mrsh_trap {
-	bool set;
-	enum mrsh_trap_action action;
+	struct mrsh_trap *next;
 	struct mrsh_program *program;
+	int sig;
+	enum mrsh_trap_action action;
 };
 
 struct mrsh_state_priv {
@@ -51,7 +52,7 @@ struct mrsh_state_priv {
 	struct mrsh_array jobs; 
 	struct mrsh_job *foreground_job;
 
-	struct mrsh_trap traps[MRSH_NSIG];
+	struct mrsh_trap *traps;
 
 	
 	bool child; 

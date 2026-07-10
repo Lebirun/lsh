@@ -137,7 +137,7 @@ void print_escaped(const char *value) {
 }
 
 struct collect_iter {
-	size_t cap, len;
+	size_t len;
 	uint32_t attribs;
 	struct mrsh_collect_var *values;
 };
@@ -148,11 +148,6 @@ static void collect_vars_iterator(const char *key, void *_var, void *data) {
 	if (iter->attribs != MRSH_VAR_ATTRIB_NONE
 			&& !(var->attribs & iter->attribs)) {
 		return;
-	}
-	if ((iter->len + 1) * sizeof(struct mrsh_collect_var) >= iter->cap) {
-		iter->cap *= 2;
-		iter->values = realloc(iter->values,
-				iter->cap * sizeof(struct mrsh_collect_var));
 	}
 	iter->values[iter->len].key = key;
 	iter->values[iter->len++].value = var->value;
@@ -166,16 +161,24 @@ static int varcmp(const void *p1, const void *p2) {
 
 struct mrsh_collect_var *collect_vars(struct mrsh_state *state,
 		uint32_t attribs, size_t *count) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
+	struct mrsh_state_priv *priv;
+	struct collect_iter iter;
 
-	struct collect_iter iter = {
-		.cap = 64,
-		.len = 0,
-		.values = malloc(64 * sizeof(struct mrsh_collect_var)),
-		.attribs = attribs,
-	};
+	priv = state_get_priv(state);
+	iter.len = 0;
+	iter.attribs = attribs;
+	iter.values = NULL;
+	if (priv->variables.len > 0) {
+		iter.values = malloc(priv->variables.len * sizeof(*iter.values));
+		if (iter.values == NULL) {
+			*count = 0;
+			return NULL;
+		}
+	}
 	mrsh_hashtable_for_each(&priv->variables, collect_vars_iterator, &iter);
-	qsort(iter.values, iter.len, sizeof(struct mrsh_collect_var), varcmp);
+	if (iter.len > 1) {
+		qsort(iter.values, iter.len, sizeof(*iter.values), varcmp);
+	}
 	*count = iter.len;
 	return iter.values;
 }

@@ -1,7 +1,7 @@
 #ifndef MRSH_HASHTABLE_H
 #define MRSH_HASHTABLE_H
 
-#define MRSH_HASHTABLE_BUCKETS 256
+#include <stddef.h>
 
 struct mrsh_hashtable_entry {
 	struct mrsh_hashtable_entry *next;
@@ -11,7 +11,9 @@ struct mrsh_hashtable_entry {
 };
 
 struct mrsh_hashtable {
-	struct mrsh_hashtable_entry *buckets[MRSH_HASHTABLE_BUCKETS];
+	struct mrsh_hashtable_entry **buckets;
+	size_t buckets_len;
+	size_t len;
 };
 
 typedef void (*mrsh_hashtable_iterator_func)(const char *key, void *value,
