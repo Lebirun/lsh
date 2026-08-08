@@ -78,7 +78,8 @@ static void print_gb_line(unsigned int mem_total, unsigned int mem_used,
 		t_i, t_d, u_i, u_d, a_i, a_d, f_i, f_d);
 }
 
-int builtin_free(struct mrsh_state *state, int argc, char *argv[]) {
+int __attribute__((section(".text.hot.user"))) builtin_free(
+		struct mrsh_state *state, int argc, char *argv[]) {
 	int unit_mode;
 	int show_help;
 	int i;

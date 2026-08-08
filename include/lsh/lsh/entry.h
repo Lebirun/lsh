@@ -12,6 +12,7 @@ char *mrsh_get_ps2(struct mrsh_state *state);
 
 
 char *mrsh_get_ps4(struct mrsh_state *state);
+void mrsh_prompt_free(char *prompt);
 
 
 bool mrsh_populate_env(struct mrsh_state *state, char **environ);

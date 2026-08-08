@@ -21,7 +21,6 @@ void function_destroy(struct mrsh_function *fn) {
 struct mrsh_state *mrsh_state_create(void) {
 	struct mrsh_state_priv *priv;
 	struct mrsh_state *state;
-	struct mrsh_call_frame_priv *frame_priv;
 
 	priv = calloc(1, sizeof(*priv));
 	if (priv == NULL) {
@@ -33,12 +32,7 @@ struct mrsh_state *mrsh_state_create(void) {
 	state = &priv->pub;
 	state->exit = -1;
 
-	frame_priv = calloc(1, sizeof(*frame_priv));
-	if (frame_priv == NULL) {
-		free(priv);
-		return NULL;
-	}
-	state->frame = &frame_priv->pub;
+	state->frame = &priv->initial_frame.pub;
 
 	return state;
 }
@@ -96,13 +90,24 @@ static void state_fn_finish_iterator(const char *key, void *value, void *_) {
 	function_destroy((struct mrsh_function *)value);
 }
 
-static void call_frame_destroy(struct mrsh_call_frame *frame) {
+static void call_frame_contents_destroy(struct mrsh_call_frame *frame) {
+	struct mrsh_call_frame_priv *priv;
 	int i;
 
+	priv = call_frame_get_priv(frame);
+	if (!priv->owns_argv) {
+		frame->argv = NULL;
+		frame->argc = 0;
+		return;
+	}
 	for (i = 0; i < frame->argc; ++i) {
 		free(frame->argv[i]);
 	}
 	free(frame->argv);
+}
+
+static void call_frame_destroy(struct mrsh_call_frame *frame) {
+	call_frame_contents_destroy(frame);
 	free(frame);
 }
 
@@ -135,7 +140,11 @@ void mrsh_state_destroy(struct mrsh_state *state) {
 	frame = state->frame;
 	while (frame) {
 		prev = frame->prev;
-		call_frame_destroy(frame);
+		if (frame == &priv->initial_frame.pub) {
+			call_frame_contents_destroy(frame);
+		} else {
+			call_frame_destroy(frame);
+		}
 		frame = prev;
 	}
 	trap = priv->traps;
@@ -196,7 +205,8 @@ void mrsh_env_unset(struct mrsh_state *state, const char *key) {
 	variable_destroy(mrsh_hashtable_del(&priv->variables, key));
 }
 
-const char *mrsh_env_get(struct mrsh_state *state,
+const char *__attribute__((section(".text.hot.user"))) mrsh_env_get(
+		struct mrsh_state *state,
 		const char *key, uint32_t *attribs) {
 	struct mrsh_state_priv *priv;
 	struct mrsh_variable *var;
@@ -220,6 +230,7 @@ void push_frame(struct mrsh_state *state, int argc, const char *argv[]) {
 	next = calloc(1, sizeof(*next));
 	next->pub.argc = argc;
 	next->pub.argv = calloc(argc + 1, sizeof(char *));
+	next->owns_argv = true;
 	for (i = 0; i < argc; ++i) {
 		next->pub.argv[i] = strdup(argv[i]);
 	}

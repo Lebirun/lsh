@@ -120,21 +120,25 @@ static ssize_t parser_peek_fd(struct mrsh_parser *parser, size_t size) {
 }
 
 static ssize_t parser_peek_buffer(struct mrsh_parser *parser, size_t size) {
+	struct mrsh_buffer previous;
+	size_t n_read;
+
 	assert(parser->in_buf != NULL);
 
-	size_t n_read = parser->in_buf->len;
-	if (n_read > size) {
-		n_read = size;
-	}
+	n_read = parser->in_buf->len;
 	if (n_read == 0) {
 		return 0;
 	}
 
-	if (parser->buf.len == 0 && n_read == parser->in_buf->len) {
-		mrsh_buffer_finish(&parser->buf);
-		memcpy(&parser->buf, parser->in_buf, sizeof(struct mrsh_buffer));
-		memset(parser->in_buf, 0, sizeof(struct mrsh_buffer));
+	if (parser->buf.len == 0) {
+		previous = parser->buf;
+		parser->buf = *parser->in_buf;
+		*parser->in_buf = previous;
+		parser->in_buf->len = 0;
 		return n_read;
+	}
+	if (n_read > size) {
+		n_read = size;
 	}
 
 	mrsh_buffer_append(&parser->buf, parser->in_buf->data, n_read);

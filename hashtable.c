@@ -48,7 +48,8 @@ static bool hashtable_resize(struct mrsh_hashtable *table, size_t buckets_len) {
 	return true;
 }
 
-void *mrsh_hashtable_get(struct mrsh_hashtable *table, const char *key) {
+void *__attribute__((section(".text.hot.user"))) mrsh_hashtable_get(
+		struct mrsh_hashtable *table, const char *key) {
 	unsigned int hash;
 	size_t bucket;
 	struct mrsh_hashtable_entry *entry;

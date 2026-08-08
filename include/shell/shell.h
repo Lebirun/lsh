@@ -28,6 +28,7 @@ struct mrsh_call_frame_priv {
 
 	enum mrsh_branch_control branch_control;
 	int nloops;
+	bool owns_argv;
 };
 
 struct mrsh_trap {
@@ -39,6 +40,8 @@ struct mrsh_trap {
 
 struct mrsh_state_priv {
 	struct mrsh_state pub;
+	struct mrsh_call_frame_priv initial_frame;
+	char *initial_argv[2];
 
 	int term_fd;
 	struct mrsh_array processes;

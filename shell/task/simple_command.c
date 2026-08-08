@@ -371,7 +371,7 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 			fprintf(stderr, "%s%s", i > 0 ? " " : "", argv[i]);
 		}
 		fprintf(stderr, "\n");
-		free(ps4);
+		mrsh_prompt_free(ps4);
 	}
 
 	ret = -1;

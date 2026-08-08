@@ -16,16 +16,34 @@
 
 extern char **environ;
 
-int main(int argc, char *argv[]) {
-	struct mrsh_state *state = mrsh_state_create();
+int __attribute__((section(".text.hot.user"))) main(int argc, char *argv[]) {
+	struct mrsh_state *state;
+	struct mrsh_init_args init_args;
+	struct mrsh_buffer parser_buffer;
+	struct mrsh_buffer read_buffer;
+	struct mrsh_parser *parser;
+	struct mrsh_program *prog;
+	struct mrsh_position err_pos;
+	const char *err_msg;
+	char *prompt;
+	size_t n;
+	int fd;
+	int exit_status;
 
-	struct mrsh_init_args init_args = {0};
+	memset(&init_args, 0, sizeof(init_args));
+	memset(&parser_buffer, 0, sizeof(parser_buffer));
+	memset(&read_buffer, 0, sizeof(read_buffer));
+	state = mrsh_state_create();
+	if (state == NULL) {
+		return 1;
+	}
 	if (mrsh_process_args(state, &init_args, argc, argv) != 0) {
 		mrsh_state_destroy(state);
 		return 1;
 	}
 
 	if (!mrsh_populate_env(state, environ)) {
+		mrsh_state_destroy(state);
 		return 1;
 	}
 	mrsh_env_set(state, "PATH", "/bin:/sbin:/usr/bin:/usr/sbin", MRSH_VAR_ATTRIB_EXPORT);
@@ -33,9 +51,7 @@ int main(int argc, char *argv[]) {
 		mrsh_env_set(state, "TERM", "linux", MRSH_VAR_ATTRIB_EXPORT);
 	}
 
-	struct mrsh_buffer parser_buffer = {0};
-	struct mrsh_parser *parser;
-	int fd = -1;
+	fd = -1;
 	if (state->interactive) {
 		interactive_init(state);
 		parser = mrsh_parser_with_buffer(&parser_buffer);
@@ -49,6 +65,7 @@ int main(int argc, char *argv[]) {
 				if (fd < 0) {
 					fprintf(stderr, "failed to open %s for reading: %s\n",
 						init_args.command_file, strerror(errno));
+					mrsh_state_destroy(state);
 					return 1;
 				}
 			} else {
@@ -57,6 +74,13 @@ int main(int argc, char *argv[]) {
 
 			parser = mrsh_parser_with_fd(fd);
 		}
+	}
+	if (parser == NULL) {
+		mrsh_state_destroy(state);
+		if (fd >= 0) {
+			close(fd);
+		}
+		return 1;
 	}
 	mrsh_state_set_parser_alias_func(state, parser);
 
@@ -76,39 +100,34 @@ int main(int argc, char *argv[]) {
 		}
 	}
 
-	struct mrsh_buffer read_buffer = {0};
 	while (state->exit == -1) {
 		if (state->interactive) {
-			char *prompt;
 			if (read_buffer.len > 0) {
 				prompt = mrsh_get_ps2(state);
 			} else {
-				
 				prompt = mrsh_get_ps1(state, 0);
 			}
-			char *line = NULL;
-			size_t n = interactive_next(state, &line, prompt);
-			free(prompt);
-			if (!line) {
+			n = interactive_next(state, &read_buffer, prompt);
+			mrsh_prompt_free(prompt);
+			if (n == 0) {
 				state->exit = state->last_status;
 				continue;
 			}
-			mrsh_buffer_append(&read_buffer, line, n);
-			free(line);
 
 			parser_buffer.len = 0;
-			mrsh_buffer_append(&parser_buffer,
-				read_buffer.data, read_buffer.len);
+			if (!mrsh_buffer_append(&parser_buffer,
+					read_buffer.data, read_buffer.len)) {
+				state->exit = 1;
+				break;
+			}
 
 			mrsh_parser_reset(parser);
 		}
 
-		struct mrsh_program *prog = mrsh_parse_line(parser);
+		prog = mrsh_parse_line(parser);
 		if (state->interactive && mrsh_parser_continuation_line(parser)) {
-			
 		} else if (prog == NULL) {
-			struct mrsh_position err_pos;
-			const char *err_msg = mrsh_parser_error(parser, &err_pos);
+			err_msg = mrsh_parser_error(parser, &err_pos);
 			if (err_msg != NULL) {
 				mrsh_buffer_finish(&read_buffer);
 				fprintf(stderr, "%s:%d:%d: syntax error: %s\n",
@@ -144,7 +163,7 @@ int main(int argc, char *argv[]) {
 		printf("\n");
 	}
 
-	int exit = state->exit;
+	exit_status = state->exit;
 
 	mrsh_run_exit_trap(state);
 
@@ -156,5 +175,5 @@ int main(int argc, char *argv[]) {
 		close(fd);
 	}
 
-	return exit;
+	return exit_status;
 }

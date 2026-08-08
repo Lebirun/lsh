@@ -20,49 +20,44 @@ void interactive_init(struct mrsh_state *state) {
 	sigaction(SIGINT, &sa, NULL);
 }
 
-size_t interactive_next(struct mrsh_state *state,
-		char **line, const char *prompt) {
-	struct mrsh_buffer buf;
+size_t __attribute__((section(".text.hot.user"))) interactive_next(struct mrsh_state *state,
+		struct mrsh_buffer *buffer, const char *prompt) {
 	ssize_t n_read;
-	size_t line_len;
+	size_t initial_len;
+	size_t prompt_len;
 	char c;
 
 	(void)state;
-	memset(&buf, 0, sizeof(buf));
-	*line = NULL;
-	fprintf(stderr, "%s", prompt);
+	initial_len = buffer->len;
+	prompt_len = 0;
+	while (prompt[prompt_len] != '\0') {
+		prompt_len++;
+	}
+	write(STDERR_FILENO, prompt, prompt_len);
 	while (true) {
 		n_read = read(STDIN_FILENO, &c, 1);
 		if (n_read < 0 && errno == EINTR) {
-			mrsh_buffer_finish(&buf);
-			*line = strdup("\n");
-			return *line != NULL ? 1 : 0;
+			if (!mrsh_buffer_append_char(buffer, '\n')) {
+				return 0;
+			}
+			return 1;
 		}
 		if (n_read < 0) {
 			perror("read");
-			mrsh_buffer_finish(&buf);
 			return 0;
 		}
 		if (n_read == 0) {
-			if (buf.len == 0) {
-				mrsh_buffer_finish(&buf);
+			if (buffer->len == initial_len) {
 				return 0;
 			}
 			break;
 		}
-		if (!mrsh_buffer_append_char(&buf, c)) {
-			mrsh_buffer_finish(&buf);
+		if (!mrsh_buffer_append_char(buffer, c)) {
 			return 0;
 		}
 		if (c == '\n') {
 			break;
 		}
 	}
-	if (!mrsh_buffer_append_char(&buf, '\0')) {
-		mrsh_buffer_finish(&buf);
-		return 0;
-	}
-	line_len = buf.len - 1;
-	*line = mrsh_buffer_steal(&buf);
-	return line_len;
+	return buffer->len - initial_len;
 }

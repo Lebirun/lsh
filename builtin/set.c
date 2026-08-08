@@ -100,6 +100,39 @@ static void argv_free(int argc, char **argv) {
 	free(argv);
 }
 
+static void frame_argv_release(struct mrsh_call_frame *frame) {
+	struct mrsh_call_frame_priv *priv;
+
+	priv = call_frame_get_priv(frame);
+	if (priv->owns_argv) {
+		argv_free(frame->argc, frame->argv);
+	}
+	frame->argv = NULL;
+	frame->argc = 0;
+	priv->owns_argv = false;
+}
+
+static void frame_argv_adopt(struct mrsh_call_frame *frame, int argc,
+		char **argv) {
+	struct mrsh_call_frame_priv *priv;
+
+	priv = call_frame_get_priv(frame);
+	frame->argc = argc;
+	frame->argv = argv;
+	priv->owns_argv = true;
+}
+
+static void frame_argv_borrow_initial(struct mrsh_state *state, char *argv0) {
+	struct mrsh_state_priv *priv;
+
+	priv = state_get_priv(state);
+	priv->initial_argv[0] = argv0;
+	priv->initial_argv[1] = NULL;
+	state->frame->argc = 1;
+	state->frame->argv = priv->initial_argv;
+	priv->initial_frame.owns_argv = false;
+}
+
 static int set(struct mrsh_state *state, int argc, char *argv[],
 		struct mrsh_init_args *init_args, uint32_t *populated_opts) {
 	if (argc == 1 && init_args == NULL) {
@@ -199,15 +232,14 @@ static int set(struct mrsh_state *state, int argc, char *argv[],
 			fprintf(stderr, set_usage);
 			return 1;
 		}
-		argv_free(state->frame->argc, state->frame->argv);
-		state->frame->argc = argc - i + 1;
-		state->frame->argv = argv_dup(argv_0, state->frame->argc, &argv[i]);
+		frame_argv_release(state->frame);
+		frame_argv_adopt(state->frame, argc - i + 1,
+			argv_dup(argv_0, argc - i + 1, &argv[i]));
 	} else
 out:
 	  if (init_args != NULL) {
-		
-		state->frame->argc = 1;
-		state->frame->argv = argv_dup(strdup(argv[0]), 1, argv);
+		frame_argv_release(state->frame);
+		frame_argv_borrow_initial(state, argv[0]);
 	}
 
 	return 0;

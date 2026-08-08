@@ -12,6 +12,11 @@
 #include "shell/path.h"
 #include "shell/trap.h"
 
+static char prompt_root[] = "# ";
+static char prompt_user[] = "$ ";
+static char prompt_continuation[] = "> ";
+static char prompt_trace[] = "+ ";
+
 static char *expand_str(struct mrsh_state *state, const char *src) {
 	struct mrsh_parser *parser = mrsh_parser_with_data(src, strlen(src));
 	if (parser == NULL) {
@@ -37,7 +42,8 @@ static char *expand_str(struct mrsh_state *state, const char *src) {
 	return str;
 }
 
-static char *expand_ps(struct mrsh_state *state, const char *name) {
+static char *__attribute__((section(".text.hot.user"))) expand_ps(
+		struct mrsh_state *state, const char *name) {
 	const char *ps = mrsh_env_get(state, name, NULL);
 	if (ps == NULL) {
 		return NULL;
@@ -50,56 +56,79 @@ static char *expand_ps(struct mrsh_state *state, const char *name) {
 	return str;
 }
 
-char *mrsh_get_ps1(struct mrsh_state *state, int next_history_id) {
+char *__attribute__((section(".text.hot.user"))) mrsh_get_ps1(
+		struct mrsh_state *state, int next_history_id) {
+	char *str;
+
 	(void)next_history_id;
-	
-	char *str = expand_ps(state, "PS1");
+	str = expand_ps(state, "PS1");
 	if (str != NULL) {
 		return str;
 	}
-	char *p = malloc(3);
-	sprintf(p, "%s", getuid() ? "$ " : "# ");
-	return p;
+	return getuid() ? prompt_user : prompt_root;
 }
 
-char *mrsh_get_ps2(struct mrsh_state *state) {
-	
-	char *str = expand_ps(state, "PS2");
+char *__attribute__((section(".text.hot.user"))) mrsh_get_ps2(
+		struct mrsh_state *state) {
+	char *str;
+
+	str = expand_ps(state, "PS2");
 	if (str != NULL) {
 		return str;
 	}
-	return strdup("> ");
+	return prompt_continuation;
 }
 
-char *mrsh_get_ps4(struct mrsh_state *state) {
-	char *str = expand_ps(state, "PS4");
+char *__attribute__((section(".text.hot.user"))) mrsh_get_ps4(
+		struct mrsh_state *state) {
+	char *str;
+
+	str = expand_ps(state, "PS4");
 	if (str != NULL) {
 		return str;
 	}
-	return strdup("+ ");
+	return prompt_trace;
+}
+
+void __attribute__((section(".text.hot.user"))) mrsh_prompt_free(char *prompt) {
+	if (prompt == prompt_root || prompt == prompt_user ||
+			prompt == prompt_continuation || prompt == prompt_trace) {
+		return;
+	}
+	free(prompt);
 }
 
 bool mrsh_populate_env(struct mrsh_state *state, char **environ) {
-	for (size_t i = 0; environ[i] != NULL; ++i) {
-		char *eql = strchr(environ[i], '=');
-		size_t klen = eql - environ[i];
-		char *key = strndup(environ[i], klen);
-		char *val = &eql[1];
-		mrsh_env_set(state, key, val, MRSH_VAR_ATTRIB_EXPORT);
-		free(key);
+	char *eql;
+	char *val;
+	char saved;
+	char *cwd;
+	const char *pwd;
+	char ppid_str[24];
+	pid_t ppid;
+	size_t i;
+
+	for (i = 0; environ[i] != NULL; ++i) {
+		eql = strchr(environ[i], '=');
+		if (eql == NULL) {
+			continue;
+		}
+		val = eql + 1;
+		saved = *eql;
+		*eql = '\0';
+		mrsh_env_set(state, environ[i], val, MRSH_VAR_ATTRIB_EXPORT);
+		*eql = saved;
 	}
 
 	mrsh_env_set(state, "IFS", " \t\n", MRSH_VAR_ATTRIB_NONE);
 
-	pid_t ppid = getppid();
-	char ppid_str[24];
+	ppid = getppid();
 	snprintf(ppid_str, sizeof(ppid_str), "%d", ppid);
 	mrsh_env_set(state, "PPID", ppid_str, MRSH_VAR_ATTRIB_NONE);
 
-	
-	const char *pwd = mrsh_env_get(state, "PWD", NULL);
+	pwd = mrsh_env_get(state, "PWD", NULL);
 	if (pwd == NULL) {
-		char *cwd = current_working_dir();
+		cwd = current_working_dir();
 		if (cwd == NULL) {
 			perror("current_working_dir failed");
 			return false;

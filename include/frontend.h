@@ -3,9 +3,10 @@
 
 #include <stddef.h>
 #include <stdio.h>
+#include <lsh/buffer.h>
 
 void interactive_init(struct mrsh_state *state);
 size_t interactive_next(struct mrsh_state *state,
-		char **restrict line, const char *prompt);
+		struct mrsh_buffer *buffer, const char *prompt);
 
 #endif
