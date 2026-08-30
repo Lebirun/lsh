@@ -118,7 +118,6 @@ liblsh() {
 		'builtin/export.c' \
 		'builtin/false.c' \
 		'builtin/fg.c' \
-		'builtin/free.c' \
 		'builtin/getopts.c' \
 		'builtin/hash.c' \
 		'builtin/jobs.c' \
@@ -330,7 +329,6 @@ liblsh() {
 
 		'builtin/fg.c' \
 
-		'builtin/free.c' \
 
 		'builtin/getopts.c' \
 

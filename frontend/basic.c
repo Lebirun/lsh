@@ -13,8 +13,10 @@
 
 #define BASIC_HISTORY_COUNT 32
 
-static char *basic_history[BASIC_HISTORY_COUNT];
-static int basic_history_count;
+static char *basic_history[BASIC_HISTORY_COUNT]
+	__attribute__((section(".bss.hot.user")));
+static int basic_history_count
+	__attribute__((section(".bss.hot.user")));
 
 static void basic_write(const char *text, size_t length) {
 	ssize_t written;
