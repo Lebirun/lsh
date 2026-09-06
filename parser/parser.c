@@ -27,7 +27,7 @@ const struct symbol operators[] = {
 const size_t operators_len = sizeof(operators) / sizeof(operators[0]);
 const size_t operators_max_str_len = 3;
 
-const char *keywords[] = {
+const char *const keywords[] = {
 	"if",
 	"then",
 	"else",

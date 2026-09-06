@@ -53,7 +53,7 @@ static const struct builtin builtins[] = {
 };
 
 
-static const char *unspecified_names[] = {
+static const char *const unspecified_names[] = {
 	"alloc", "autoload", "bind", "bindkey", "builtin", "bye", "caller", "cap",
 	"chdir", "clone", "comparguments", "compcall", "compctl", "compdescribe",
 	"compfiles", "compgen", "compgroups", "complete", "compquote", "comptags",
