@@ -223,19 +223,19 @@ struct mrsh_call_frame_priv *call_frame_get_priv(struct mrsh_call_frame *frame) 
 	return (struct mrsh_call_frame_priv *)frame;
 }
 
-void push_frame(struct mrsh_state *state, int argc, const char *argv[]) {
+bool push_frame(struct mrsh_state *state, int argc, char **argv) {
 	struct mrsh_call_frame_priv *next;
-	int i;
 
 	next = calloc(1, sizeof(*next));
-	next->pub.argc = argc;
-	next->pub.argv = calloc(argc + 1, sizeof(char *));
-	next->owns_argv = true;
-	for (i = 0; i < argc; ++i) {
-		next->pub.argv[i] = strdup(argv[i]);
+	if (next == NULL) {
+		return false;
 	}
+	next->pub.argc = argc;
+	next->pub.argv = argv;
+	next->owns_argv = true;
 	next->pub.prev = state->frame;
 	state->frame = &next->pub;
+	return true;
 }
 
 void pop_frame(struct mrsh_state *state) {

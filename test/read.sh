@@ -64,3 +64,14 @@ done
 
 
 
+
+(
+	dir=${TMPDIR:-/tmp}/lsh-read-$$
+	mkdir "$dir" || exit 1
+	printf '%4093s: && echo buffered' '' > "$dir/script"
+	. "$dir/script"
+	status=$?
+	rm -f "$dir/script"
+	rmdir "$dir"
+	exit "$status"
+)

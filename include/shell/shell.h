@@ -76,7 +76,7 @@ void function_destroy(struct mrsh_function *fn);
 struct mrsh_call_frame_priv *call_frame_get_priv(struct mrsh_call_frame *frame);
 
 struct mrsh_state_priv *state_get_priv(struct mrsh_state *state);
-void push_frame(struct mrsh_state *state, int argc, const char *argv[]);
+bool push_frame(struct mrsh_state *state, int argc, char **argv);
 void pop_frame(struct mrsh_state *state);
 
 #endif

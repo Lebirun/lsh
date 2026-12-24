@@ -13,6 +13,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "frontend.h"
+#include "parser.h"
 
 extern char **environ;
 
@@ -68,11 +69,11 @@ int __attribute__((section(".text.hot.user"))) main(int argc, char *argv[]) {
 					mrsh_state_destroy(state);
 					return 1;
 				}
+				parser = parser_with_script_fd(fd);
 			} else {
 				fd = STDIN_FILENO;
+				parser = mrsh_parser_with_fd(fd);
 			}
-
-			parser = mrsh_parser_with_fd(fd);
 		}
 	}
 	if (parser == NULL) {

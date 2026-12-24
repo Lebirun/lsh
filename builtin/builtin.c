@@ -11,45 +11,45 @@ struct builtin {
 	const char *name;
 	mrsh_builtin_func func;
 	bool special;
+	const char *synopsis;
 };
 
+static int builtin_help(struct mrsh_state *state, int argc, char *argv[]);
+
 static const struct builtin builtins[] = {
-	
-	{ ".", builtin_dot, true },
-	{ ":", builtin_colon, true },
-	{ "alias", builtin_alias, false },
-	{ "bg", builtin_bg, false },
-	{ "break", builtin_break, true },
-	{ "cd", builtin_cd, false },
-	{ "command", builtin_command, false },
-	{ "continue", builtin_break, true },
-	{ "eval", builtin_eval, true },
-	{ "exec", builtin_exec, true },
-	{ "exit", builtin_exit, true },
-	{ "export", builtin_export, true },
-	{ "false", builtin_false, false },
-
-	{ "fg", builtin_fg, false },
-	{ "getopts", builtin_getopts, false },
-	{ "hash", builtin_hash, false },
-	{ "jobs", builtin_jobs, false },
-
-
-	{ "pwd", builtin_pwd, false },
-	{ "read", builtin_read, false },
-	{ "readonly", builtin_export, true },
-	{ "return", builtin_return, true },
-	{ "set", builtin_set, true },
-	{ "shift", builtin_shift, true },
-	{ "times", builtin_times, true },
-	{ "trap", builtin_trap, true },
-	{ "true", builtin_true, false },
-	{ "type", builtin_type, false },
-	{ "ulimit", builtin_ulimit, false },
-	{ "umask", builtin_umask, false },
-	{ "unalias", builtin_unalias, false },
-	{ "unset", builtin_unset, true },
-	{ "wait", builtin_wait, false },
+	{ ".", builtin_dot, true, "path" },
+	{ ":", builtin_colon, true, "[argument ...]" },
+	{ "alias", builtin_alias, false, "[name[=value] ...]" },
+	{ "bg", builtin_bg, false, "[job_id ...]" },
+	{ "break", builtin_break, true, "[n]" },
+	{ "cd", builtin_cd, false, "[-L|-P] [-|directory]" },
+	{ "command", builtin_command, false, "[-p] [-v|-V] name [argument ...]" },
+	{ "continue", builtin_break, true, "[n]" },
+	{ "eval", builtin_eval, true, "argument ..." },
+	{ "exec", builtin_exec, true, "[command [argument ...]]" },
+	{ "exit", builtin_exit, true, "[status]" },
+	{ "export", builtin_export, true, "[-p] [name[=value] ...]" },
+	{ "false", builtin_false, false, "" },
+	{ "fg", builtin_fg, false, "[job_id]" },
+	{ "getopts", builtin_getopts, false, "optstring name [argument ...]" },
+	{ "hash", builtin_hash, false, "[-r | utility ...]" },
+	{ "help", builtin_help, false, "[builtin ...]" },
+	{ "jobs", builtin_jobs, false, "[-l|-p] [job_id ...]" },
+	{ "pwd", builtin_pwd, false, "[-L|-P]" },
+	{ "read", builtin_read, false, "[-r] name ..." },
+	{ "readonly", builtin_export, true, "[-p] [name[=value] ...]" },
+	{ "return", builtin_return, true, "[status]" },
+	{ "set", builtin_set, true, "[options] [--] [argument ...]" },
+	{ "shift", builtin_shift, true, "[n]" },
+	{ "times", builtin_times, true, "" },
+	{ "trap", builtin_trap, true, "[action condition ...]" },
+	{ "true", builtin_true, false, "" },
+	{ "type", builtin_type, false, "name ..." },
+	{ "ulimit", builtin_ulimit, false, "[-f] [blocks]" },
+	{ "umask", builtin_umask, false, "[-S] [mask]" },
+	{ "unalias", builtin_unalias, false, "-a | name ..." },
+	{ "unset", builtin_unset, true, "[-f|-v] name ..." },
+	{ "wait", builtin_wait, false, "[pid|job_id ...]" },
 };
 
 
@@ -58,9 +58,9 @@ static const char *const unspecified_names[] = {
 	"chdir", "clone", "comparguments", "compcall", "compctl", "compdescribe",
 	"compfiles", "compgen", "compgroups", "complete", "compquote", "comptags",
 	"comptry", "compvalues", "declare", "dirs", "disable", "disown", "dosh",
-	"echotc", "echoti", "help", "history", "hist", "let", "local", "login",
+	"echotc", "echoti", "hist", "history", "let", "local", "login",
 	"logout", "map", "mapfile", "popd", "print", "pushd", "readarray", "repeat",
-	"savehistory", "source", "shopt", "stop", "suspend", "typeset", "whence"
+	"savehistory", "shopt", "source", "stop", "suspend", "typeset", "whence"
 };
 
 static const struct builtin unspecified = {
@@ -80,15 +80,56 @@ static int unspecified_compare(const void *_a, const void *_b) {
 	return strcmp(a, *b);
 }
 
+static const struct builtin *get_implemented_builtin(const char *name) {
+	struct builtin key = { .name = name };
+
+	return bsearch(&key, builtins, sizeof(builtins) / sizeof(builtins[0]),
+		sizeof(builtins[0]), builtin_compare);
+}
+
 static const struct builtin *get_builtin(const char *name) {
+	const struct builtin *builtin = get_implemented_builtin(name);
+
+	if (builtin != NULL) {
+		return builtin;
+	}
 	if (bsearch(name, unspecified_names,
 			sizeof(unspecified_names) / sizeof(unspecified_names[0]),
 			sizeof(unspecified_names[0]), unspecified_compare)) {
 		return &unspecified;
 	}
-	struct builtin key = { .name = name };
-	return bsearch(&key, builtins, sizeof(builtins) / sizeof(builtins[0]),
-		sizeof(builtins[0]), builtin_compare);
+	return NULL;
+}
+
+static int builtin_help(struct mrsh_state *state, int argc, char *argv[]) {
+	const struct builtin *builtin;
+	size_t count = sizeof(builtins) / sizeof(builtins[0]);
+	size_t i;
+	int arg;
+	int status = 0;
+
+	(void)state;
+	if (argc == 1) {
+		puts("Shell builtins (use help NAME for usage)");
+		for (i = 0; i < count; ++i) {
+			printf("%s%s", builtins[i].name,
+				(i + 1) % 5 == 0 || i + 1 == count ? "\n" : "  ");
+		}
+		return 0;
+	}
+
+	for (arg = 1; arg < argc; ++arg) {
+		builtin = get_implemented_builtin(argv[arg]);
+		if (builtin == NULL) {
+			fprintf(stderr, "help: no builtin named %s\n", argv[arg]);
+			status = 1;
+		} else if (builtin->synopsis[0] == '\0') {
+			puts(builtin->name);
+		} else {
+			printf("%s %s\n", builtin->name, builtin->synopsis);
+		}
+	}
+	return status;
 }
 
 bool mrsh_has_builtin(const char *name) {
@@ -101,10 +142,11 @@ bool mrsh_has_special_builtin(const char *name) {
 }
 
 int mrsh_run_builtin(struct mrsh_state *state, int argc, char *argv[]) {
+	const struct builtin *builtin;
+
 	assert(argc > 0);
 
-	const char *name = argv[0];
-	const struct builtin *builtin = get_builtin(name);
+	builtin = get_builtin(argv[0]);
 	if (builtin == NULL) {
 		return -1;
 	}

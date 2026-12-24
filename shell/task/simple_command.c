@@ -267,19 +267,12 @@ static int expand_assignments(struct mrsh_context *ctx,
 	return 0;
 }
 
-static struct mrsh_simple_command *copy_simple_command(
-		const struct mrsh_simple_command *sc) {
-	struct mrsh_command *cmd = mrsh_command_copy(&sc->command);
-	return mrsh_command_get_simple_command(cmd);
-}
-
 int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc) {
 	struct mrsh_state *state = ctx->state;
 	struct mrsh_state_priv *priv = state_get_priv(state);
-	struct mrsh_array assignments;
-	struct mrsh_array args;
-	struct mrsh_word *arg;
-	struct mrsh_assignment *assign;
+	struct mrsh_simple_command expandable = {0};
+	struct mrsh_command *copy = NULL;
+	struct mrsh_array args = {0};
 	struct mrsh_io_redirect *redir;
 	struct mrsh_word **line_word_ptr;
 	char **argv;
@@ -288,58 +281,44 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 	char *ps4;
 	const struct mrsh_function *fn_def;
 	struct mrsh_command *body;
-	int ret;
+	int ret = 0;
 	size_t i;
 	size_t j;
 
-	if (sc->name == NULL) {
-		
-		
-		memset(&assignments, 0, sizeof(assignments));
-		mrsh_array_reserve(&assignments, sc->assignments.len);
-		for (i = 0; i < sc->assignments.len; ++i) {
-			assign = sc->assignments.data[i];
-			mrsh_array_add(&assignments, mrsh_assignment_copy(assign));
-		}
-
-		ret = expand_assignments(ctx, &assignments);
-		if (ret >= 0) {
-			ret = run_assignments(ctx, &assignments);
-		}
-
-		for (i = 0; i < assignments.len; ++i) {
-			assign = assignments.data[i];
-			mrsh_assignment_destroy(assign);
-		}
-		mrsh_array_finish(&assignments);
-
-		if (ret < 0) {
-			return ret;
-		}
-		return 0;
-	}
-
-	
-	
-	sc = copy_simple_command(sc);
-
-	memset(&args, 0, sizeof(args));
-	ret = expand_word(ctx, sc->name, &args);
-	if (ret < 0) {
-		goto cleanup;
-	}
-	for (i = 0; i < sc->arguments.len; ++i) {
-		arg = sc->arguments.data[i];
-		ret = expand_word(ctx, arg, &args);
+	if (sc->name != NULL) {
+		ret = expand_word(ctx, sc->name, &args);
 		if (ret < 0) {
 			goto cleanup;
 		}
+		for (i = 0; i < sc->arguments.len; ++i) {
+			ret = expand_word(ctx, sc->arguments.data[i], &args);
+			if (ret < 0) {
+				goto cleanup;
+			}
+		}
 	}
-	assert(args.len > 0);
-	mrsh_array_add(&args, NULL);
+
+	if (sc->assignments.len > 0 ||
+			(args.len > 0 && sc->io_redirects.len > 0)) {
+		expandable.command = sc->command;
+		expandable.assignments = sc->assignments;
+		if (args.len > 0) {
+			expandable.io_redirects = sc->io_redirects;
+		}
+		copy = mrsh_command_copy(&expandable.command);
+		sc = mrsh_command_get_simple_command(copy);
+	}
 
 	ret = expand_assignments(ctx, &sc->assignments);
 	if (ret < 0) {
+		goto cleanup;
+	}
+	if (args.len == 0) {
+		ret = run_assignments(ctx, &sc->assignments);
+		goto cleanup;
+	}
+	if (mrsh_array_add(&args, NULL) < 0) {
+		ret = TASK_STATUS_ERROR;
 		goto cleanup;
 	}
 
@@ -377,9 +356,11 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 	ret = -1;
 	fn_def = mrsh_hashtable_get(&priv->functions, argv_0);
 	if (fn_def != NULL) {
-		push_frame(state, argc, (const char **)argv);
-		
-		
+		if (!push_frame(state, argc, argv)) {
+			ret = TASK_STATUS_ERROR;
+			goto cleanup;
+		}
+		args = (struct mrsh_array){0};
 		body = mrsh_command_copy(fn_def->body);
 		ret = run_command(ctx, body);
 		mrsh_command_destroy(body);
@@ -391,7 +372,7 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 	}
 
 cleanup:
-	mrsh_command_destroy(&sc->command);
+	mrsh_command_destroy(copy);
 	for (i = 0; i < args.len; ++i) {
 		free(args.data[i]);
 	}

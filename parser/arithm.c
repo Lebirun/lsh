@@ -40,11 +40,11 @@ static bool expect_char(struct mrsh_parser *parser, char c) {
 
 static bool parse_str(struct mrsh_parser *parser, const char *str) {
 	size_t len = strlen(str);
+	size_t i;
 
-	for (size_t i = 0; i < len; ++i) {
-		parser_peek(parser, NULL, i + 1);
-
-		if (parser->buf.data[i] != str[i]) {
+	for (i = 0; i < len; ++i) {
+		if (parser_peek(parser, NULL, i + 1) != i + 1 ||
+				parser_data(parser)[i] != str[i]) {
 			return false;
 		}
 	}
@@ -55,10 +55,10 @@ static bool parse_str(struct mrsh_parser *parser, const char *str) {
 
 static size_t peek_literal(struct mrsh_parser *parser) {
 	size_t i = 0;
-	while (true) {
-		parser_peek(parser, NULL, i + 1);
+	char c;
 
-		char c = parser->buf.data[i];
+	while (parser_peek(parser, NULL, i + 1) == i + 1) {
+		c = parser_data(parser)[i];
 		
 		if (!isdigit(c)) {
 			break;
@@ -72,16 +72,23 @@ static size_t peek_literal(struct mrsh_parser *parser) {
 
 static struct mrsh_arithm_literal *literal(struct mrsh_parser *parser) {
 	size_t len = peek_literal(parser);
+	char *str;
+	char *end;
+	long value;
+
 	if (len == 0) {
 		return NULL;
 	}
 
-	char *str = strndup(parser->buf.data, len);
+	str = strndup(parser_data(parser), len);
+	if (str == NULL) {
+		parser_set_error(parser, "failed to allocate literal");
+		return NULL;
+	}
 	parser_read(parser, NULL, len);
 
-	char *end;
 	errno = 0;
-	long value = strtol(str, &end, 0);
+	value = strtol(str, &end, 0);
 	if (end[0] != '\0' || errno != 0) {
 		free(str);
 		parser_set_error(parser, "failed to parse literal");
@@ -334,18 +341,20 @@ static struct mrsh_arithm_expr *equal(struct mrsh_parser *parser) {
 
 static bool parse_binop(struct mrsh_parser *parser, const char *str) {
 	size_t len = strlen(str);
+	size_t i;
 
-	for (size_t i = 0; i < len; ++i) {
-		parser_peek(parser, NULL, i + 1);
-
-		if (parser->buf.data[i] != str[i]) {
+	for (i = 0; i < len; ++i) {
+		if (parser_peek(parser, NULL, i + 1) != i + 1 ||
+				parser_data(parser)[i] != str[i]) {
 			return false;
 		}
 	}
 
 	
-	parser_peek(parser, NULL, len + 1);
-	switch (parser->buf.data[len]) {
+	if (parser_peek(parser, NULL, len + 1) != len + 1) {
+		return false;
+	}
+	switch (parser_data(parser)[len]) {
 	case '|':
 	case '&':
 		return false;
@@ -439,11 +448,11 @@ error_body:
 static bool peek_assign_op(struct mrsh_parser *parser, size_t *offset,
 		const char *str) {
 	size_t len = strlen(str);
+	size_t i;
 
-	for (size_t i = 0; i < len; ++i) {
-		parser_peek(parser, NULL, *offset + i + 1);
-
-		if (parser->buf.data[*offset + i] != str[i]) {
+	for (i = 0; i < len; ++i) {
+		if (parser_peek(parser, NULL, *offset + i + 1) != *offset + i + 1 ||
+				parser_data(parser)[*offset + i] != str[i]) {
 			return false;
 		}
 	}

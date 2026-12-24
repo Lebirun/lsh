@@ -41,11 +41,13 @@ extern const char *const keywords[];
 extern const size_t keywords_len;
 
 struct mrsh_parser {
-	int fd; 
+	int fd;
+	unsigned int read_ahead;
 	struct mrsh_buffer *in_buf; 
 	bool eof;
 
-	struct mrsh_buffer buf; 
+	struct mrsh_buffer buf;
+	size_t buf_start;
 	struct mrsh_position pos;
 
 	struct {
@@ -65,8 +67,13 @@ struct mrsh_parser {
 	int arith_nested_parens;
 };
 
+static inline const char *parser_data(const struct mrsh_parser *parser) {
+	return parser->buf.data + parser->buf_start;
+}
+
 typedef struct mrsh_word *(*word_func)(struct mrsh_parser *parser, char end);
 
+struct mrsh_parser *parser_with_script_fd(int fd);
 size_t parser_peek(struct mrsh_parser *parser, char *buf, size_t size);
 char parser_peek_char(struct mrsh_parser *parser);
 size_t parser_read(struct mrsh_parser *parser, char *buf, size_t size);

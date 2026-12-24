@@ -295,43 +295,56 @@ static void highlight_program(struct highlight_state *state,
 
 int main(int argc, char *argv[]) {
 	struct mrsh_buffer buf = {0};
+	struct mrsh_parser *parser;
+	struct mrsh_program *prog;
+	struct highlight_state state = {0};
+	struct mrsh_position begin = { .offset = 0 };
+	struct mrsh_position end;
+	const char *err_msg;
+	char *dst;
+	ssize_t n_read;
+	int ret = 1;
+
+	(void)argc;
+	(void)argv;
 	while (true) {
-		char *dst = mrsh_buffer_reserve(&buf, READ_SIZE);
-		ssize_t n_read = read(STDIN_FILENO, dst, READ_SIZE);
+		dst = mrsh_buffer_reserve(&buf, READ_SIZE);
+		if (dst == NULL) {
+			goto finish;
+		}
+		n_read = read(STDIN_FILENO, dst, READ_SIZE);
 		if (n_read < 0) {
 			perror("read");
-			return 1;
+			goto finish;
 		} else if (n_read == 0) {
 			break;
 		}
 		buf.len += n_read;
 	}
 
-	struct mrsh_parser *parser = mrsh_parser_with_data(buf.data, buf.len);
-	struct mrsh_program *prog = mrsh_parse_program(parser);
-	const char *err_msg = mrsh_parser_error(parser, NULL);
+	parser = mrsh_parser_with_data(buf.data, buf.len);
+	if (parser == NULL) {
+		goto finish;
+	}
+	prog = mrsh_parse_program(parser);
+	err_msg = mrsh_parser_error(parser, NULL);
 	if (err_msg != NULL) {
 		fprintf(stderr, "failed to parse script: %s\n", err_msg);
-		return 1;
-	}
-	if (prog == NULL) {
-		return 0;
+	} else {
+		ret = 0;
 	}
 	mrsh_parser_destroy(parser);
 
-	struct highlight_state state = {
-		.buf = buf.data,
-	};
-
-	struct mrsh_position begin = { .offset = 0 };
-	highlight(&state, &begin, FORMAT_DEFAULT);
-
-	highlight_program(&state, prog);
-
-	struct mrsh_position end = { .offset = buf.len };
-	highlight(&state, &end, FORMAT_RESET);
-	assert(state.fmt_stack_len == 0);
-
+	if (ret == 0 && prog != NULL) {
+		state.buf = buf.data;
+		highlight(&state, &begin, FORMAT_DEFAULT);
+		highlight_program(&state, prog);
+		end.offset = buf.len;
+		highlight(&state, &end, FORMAT_RESET);
+		assert(state.fmt_stack_len == 0);
+	}
+	mrsh_program_destroy(prog);
+finish:
 	mrsh_buffer_finish(&buf);
-	return 0;
+	return ret;
 }

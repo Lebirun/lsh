@@ -4,6 +4,7 @@
 #include <lsh/buffer.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -54,11 +55,12 @@ static int separator_op(struct mrsh_parser *parser) {
 	return -1;
 }
 
-static size_t peek_alias(struct mrsh_parser *parser) {
-	size_t n = peek_word(parser, 0);
+static bool is_alias_name(const char *name, size_t len) {
+	size_t i;
+	unsigned char c;
 
-	for (size_t i = 0; i < n; ++i) {
-		char c = parser->buf.data[i];
+	for (i = 0; i < len; ++i) {
+		c = name[i];
 		switch (c) {
 		case '_':
 		case '!':
@@ -68,53 +70,59 @@ static size_t peek_alias(struct mrsh_parser *parser) {
 			break;
 		default:
 			if (!isalnum(c)) {
-				return 0;
+				return false;
 			}
 		}
 	}
 
-	return n;
+	return true;
 }
 
-static void apply_aliases(struct mrsh_parser *parser) {
-	if (parser->alias == NULL) {
-		return;
-	}
-
+static size_t apply_aliases(struct mrsh_parser *parser) {
 	const char *last_repl = NULL;
-	while (true) {
-		if (!symbol(parser, TOKEN)) {
-			return;
+	const char *repl;
+	char *name;
+	char delimiter;
+	size_t alias_len;
+	size_t repl_len;
+	size_t tail;
+	size_t extra;
+
+	while ((alias_len = peek_word(parser, 0)) > 0) {
+		name = parser->buf.data + parser->buf_start;
+		if (parser->alias == NULL || !is_alias_name(name, alias_len)) {
+			return alias_len;
 		}
 
-		size_t alias_len = peek_alias(parser);
-		if (alias_len == 0) {
-			return;
-		}
-
-		char *name = strndup(parser->buf.data, alias_len);
-		const char *repl = parser->alias(name, parser->alias_user_data);
-		free(name);
+		delimiter = name[alias_len];
+		name[alias_len] = '\0';
+		repl = parser->alias(name, parser->alias_user_data);
+		name[alias_len] = delimiter;
 		if (repl == NULL || last_repl == repl) {
-			break;
+			return alias_len;
 		}
 
-		size_t trailing_len = parser->buf.len - alias_len;
-		size_t repl_len = strlen(repl);
-		if (repl_len > alias_len) {
-			mrsh_buffer_reserve(&parser->buf, repl_len - alias_len);
+		tail = parser->buf_start + alias_len;
+		repl_len = strlen(repl);
+		if (repl_len > tail) {
+			extra = repl_len - tail;
+			if (extra > SIZE_MAX - parser->buf.len ||
+					mrsh_buffer_reserve(&parser->buf, extra) == NULL) {
+				parser_set_error(parser, "failed to expand alias");
+				return 0;
+			}
+			memmove(parser->buf.data + repl_len, parser->buf.data + tail,
+				parser->buf.len - tail);
+			parser->buf.len += extra;
+			tail = repl_len;
 		}
-		memmove(&parser->buf.data[repl_len], &parser->buf.data[alias_len],
-			parser->buf.len - alias_len);
-		memcpy(parser->buf.data, repl, repl_len);
-		parser->buf.len = repl_len + trailing_len;
-
-		
-		
+		parser->buf_start = tail - repl_len;
+		memcpy(parser->buf.data + parser->buf_start, repl, repl_len);
 
 		consume_symbol(parser);
 		last_repl = repl;
 	}
+	return 0;
 }
 
 static bool io_here(struct mrsh_parser *parser, struct mrsh_io_redirect *redir) {
@@ -234,32 +242,38 @@ static struct mrsh_io_redirect *io_redirect(struct mrsh_parser *parser) {
 }
 
 static struct mrsh_assignment *assignment_word(struct mrsh_parser *parser) {
+	size_t name_len;
+	struct mrsh_range name_range;
+	char *name;
+	struct mrsh_position equal_pos;
+	struct mrsh_word *value;
+	struct mrsh_assignment *assign;
+
 	if (!symbol(parser, TOKEN)) {
 		return NULL;
 	}
 
-	size_t name_len = peek_name(parser, false);
+	name_len = peek_name(parser, false);
 	if (name_len == 0) {
 		return NULL;
 	}
 
-	parser_peek(parser, NULL, name_len + 1);
-	if (parser->buf.data[name_len] != '=') {
+	if (parser_peek(parser, NULL, name_len + 1) != name_len + 1 ||
+			parser_data(parser)[name_len] != '=') {
 		return NULL;
 	}
 
-	struct mrsh_range name_range;
-	char *name = read_token(parser, name_len, &name_range);
+	name = read_token(parser, name_len, &name_range);
 
-	struct mrsh_position equal_pos = parser->pos;
+	equal_pos = parser->pos;
 	parser_read(parser, NULL, 1);
 
-	struct mrsh_word *value = word(parser, 0);
+	value = word(parser, 0);
 	if (value == NULL) {
 		value = &mrsh_word_string_create(strdup(""), false)->word;
 	}
 
-	struct mrsh_assignment *assign = calloc(1, sizeof(struct mrsh_assignment));
+	assign = calloc(1, sizeof(struct mrsh_assignment));
 	assign->name = name;
 	assign->value = value;
 	assign->name_range = name_range;
@@ -285,25 +299,28 @@ static bool cmd_prefix(struct mrsh_parser *parser,
 }
 
 static struct mrsh_word *cmd_name(struct mrsh_parser *parser) {
-	apply_aliases(parser);
+	size_t word_len;
+	size_t i;
+	struct mrsh_range range;
+	char *str;
+	struct mrsh_word_string *ws;
 
-	size_t word_len = peek_word(parser, 0);
+	word_len = apply_aliases(parser);
 	if (word_len == 0) {
 		return word(parser, 0);
 	}
 
 	
-	for (size_t i = 0; i < keywords_len; ++i) {
+	for (i = 0; i < keywords_len; ++i) {
 		if (strlen(keywords[i]) == word_len &&
-				strncmp(parser->buf.data, keywords[i], word_len) == 0) {
+				strncmp(parser_data(parser), keywords[i], word_len) == 0) {
 			return NULL;
 		}
 	}
 
-	struct mrsh_range range;
-	char *str = read_token(parser, word_len, &range);
+	str = read_token(parser, word_len, &range);
 
-	struct mrsh_word_string *ws = mrsh_word_string_create(str, false);
+	ws = mrsh_word_string_create(str, false);
 	ws->range = range;
 	return &ws->word;
 }
@@ -817,16 +834,29 @@ static struct mrsh_command *compound_command(struct mrsh_parser *parser);
 
 static struct mrsh_function_definition *function_definition(
 		struct mrsh_parser *parser) {
-	size_t name_len = peek_name(parser, false);
+	size_t name_len;
+	size_t i;
+	char c;
+	struct mrsh_range name_range;
+	char *name;
+	struct mrsh_position lparen_pos;
+	struct mrsh_position rparen_pos;
+	struct mrsh_command *cmd;
+	struct mrsh_array io_redirects = {0};
+	struct mrsh_io_redirect *redir;
+	struct mrsh_function_definition *fd;
+
+	name_len = peek_name(parser, false);
 	if (name_len == 0) {
 		return NULL;
 	}
 
-	size_t i = name_len;
+	i = name_len;
 	while (true) {
-		parser_peek(parser, NULL, i + 1);
-
-		char c = parser->buf.data[i];
+		if (parser_peek(parser, NULL, i + 1) != i + 1) {
+			return NULL;
+		}
+		c = parser_data(parser)[i];
 		if (c == '(') {
 			break;
 		} else if (!isblank(c)) {
@@ -836,37 +866,35 @@ static struct mrsh_function_definition *function_definition(
 		++i;
 	}
 
-	struct mrsh_range name_range;
-	char *name = read_token(parser, name_len, &name_range);
+	name = read_token(parser, name_len, &name_range);
 
-	struct mrsh_position lparen_pos = parser->pos;
+	lparen_pos = parser->pos;
 	if (!expect_token(parser, "(", NULL)) {
 		return NULL;
 	}
 
-	struct mrsh_position rparen_pos = parser->pos;
+	rparen_pos = parser->pos;
 	if (!expect_token(parser, ")", NULL)) {
 		return NULL;
 	}
 
 	linebreak(parser);
 
-	struct mrsh_command *cmd = compound_command(parser);
+	cmd = compound_command(parser);
 	if (cmd == NULL) {
 		parser_set_error(parser, "expected a compound command");
 		return NULL;
 	}
 
-	struct mrsh_array io_redirects = {0};
 	while (true) {
-		struct mrsh_io_redirect *redir = io_redirect(parser);
+		redir = io_redirect(parser);
 		if (redir == NULL) {
 			break;
 		}
 		mrsh_array_add(&io_redirects, redir);
 	}
 
-	struct mrsh_function_definition *fd =
+	fd =
 		mrsh_function_definition_create(name, cmd, &io_redirects);
 	fd->name_range = name_range;
 	fd->lparen_pos = lparen_pos;
@@ -881,16 +909,19 @@ static bool unspecified_word(struct mrsh_parser *parser) {
 		"function",
 		"select",
 	};
+	size_t word_len;
+	size_t name_len;
+	size_t i;
+	char err_msg[256];
 
-	size_t word_len = peek_word(parser, 0);
+	word_len = peek_word(parser, 0);
 	if (word_len == 0) {
 		return false;
 	}
 
-	for (size_t i = 0; i < sizeof(reserved) / sizeof(reserved[0]); i++) {
-		if (strncmp(parser->buf.data, reserved[i], word_len) == 0 &&
+	for (i = 0; i < sizeof(reserved) / sizeof(reserved[0]); i++) {
+		if (strncmp(parser_data(parser), reserved[i], word_len) == 0 &&
 				word_len == strlen(reserved[i])) {
-			char err_msg[256];
 			snprintf(err_msg, sizeof(err_msg),
 				"keyword is reserved and causes unspecified results: %s",
 				reserved[i]);
@@ -899,13 +930,13 @@ static bool unspecified_word(struct mrsh_parser *parser) {
 		}
 	}
 
-	size_t name_len = peek_name(parser, false);
+	name_len = peek_name(parser, false);
 	if (name_len == 0) {
 		return false;
 	}
 
-	parser_peek(parser, NULL, name_len + 1);
-	if (parser->buf.data[name_len] == ':') {
+	if (parser_peek(parser, NULL, name_len + 1) == name_len + 1 &&
+			parser_data(parser)[name_len] == ':') {
 		parser_set_error(parser, "words that are the concatenation of a name "
 			"and a colon produce unspecified results");
 		return true;
@@ -972,16 +1003,20 @@ static struct mrsh_command *compound_command(struct mrsh_parser *parser) {
 }
 
 static struct mrsh_command *command(struct mrsh_parser *parser) {
-	apply_aliases(parser);
+	struct mrsh_command *cmd;
+	struct mrsh_simple_command *sc;
 
-	struct mrsh_command *cmd = compound_command(parser);
+	if (parser->alias != NULL) {
+		apply_aliases(parser);
+	}
+	cmd = compound_command(parser);
 	if (cmd != NULL || mrsh_parser_error(parser, NULL)) {
 		return cmd;
 	}
 
 	
 
-	struct mrsh_simple_command *sc = simple_command(parser);
+	sc = simple_command(parser);
 	if (sc != NULL) {
 		return &sc->command;
 	}

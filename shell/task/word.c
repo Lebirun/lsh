@@ -5,7 +5,6 @@
 #include <lsh/buffer.h>
 #include <lsh/parser.h>
 #include <stdio.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -17,23 +16,30 @@
 #define READ_SIZE 1024
 
 static bool buffer_read_from(struct mrsh_buffer *buf, int fd) {
-	while (true) {
-		char *dst = mrsh_buffer_reserve(buf, READ_SIZE);
+	char chunk[READ_SIZE];
+	ssize_t n;
 
-		ssize_t n = read(fd, dst, READ_SIZE);
-		if (n < 0 && errno == EINTR) {
-			continue;
-		} else if (n < 0) {
+	for (;;) {
+		n = read(fd, chunk, sizeof(chunk));
+		if (n < 0) {
+			if (errno == EINTR) {
+				continue;
+			}
 			perror("read");
 			return false;
-		} else if (n == 0) {
+		}
+		if (n == 0) {
 			break;
 		}
-
-		buf->len += n;
+		if (!mrsh_buffer_append(buf, chunk, n)) {
+			return false;
+		}
 	}
 
-	return true;
+	while (buf->len > 0 && buf->data[buf->len - 1] == '\n') {
+		buf->len--;
+	}
+	return mrsh_buffer_append_char(buf, '\0');
 }
 
 static bool naive_word_streq(struct mrsh_word *word, const char *str) {
@@ -90,7 +96,6 @@ static int run_word_command(struct mrsh_context *ctx, struct mrsh_word **word_pt
 	struct mrsh_process *process;
 	struct mrsh_buffer buf;
 	struct mrsh_word_string *ws;
-	ssize_t i;
 	pid_t pid;
 	int fds[2];
 	int child_fd;
@@ -145,15 +150,7 @@ static int run_word_command(struct mrsh_context *ctx, struct mrsh_word **word_pt
 		process_destroy(process);
 		return ret < 0 ? ret : TASK_STATUS_ERROR;
 	}
-	mrsh_buffer_append_char(&buf, '\0');
 	close(child_fd);
-
-	
-	i = buf.len - 2;
-	while (i >= 0 && buf.data[i] == '\n') {
-		buf.data[i] = '\0';
-		--i;
-	}
 
 	ws = mrsh_word_string_create(mrsh_buffer_steal(&buf), false);
 	ws->split_fields = true;
@@ -472,6 +469,60 @@ static int apply_parameter_str_op(struct mrsh_context *ctx,
 	}
 }
 
+static int run_word_arithmetic(struct mrsh_context *ctx,
+		struct mrsh_word **word_ptr) {
+	struct mrsh_word_arithmetic *wa = mrsh_word_get_arithmetic(*word_ptr);
+	struct mrsh_word_string *ws;
+	struct mrsh_buffer input;
+	struct mrsh_parser *parser;
+	struct mrsh_arithm_expr *expr;
+	struct mrsh_position err_pos;
+	const char *err_msg;
+	char buf[32];
+	long result;
+	int ret;
+
+	ret = run_word(ctx, &wa->body);
+	if (ret < 0) {
+		return ret;
+	}
+
+	input.data = mrsh_word_str(wa->body);
+	if (input.data == NULL) {
+		return TASK_STATUS_ERROR;
+	}
+	input.len = strlen(input.data);
+	input.cap = input.len + 1;
+	parser = mrsh_parser_with_buffer(&input);
+	if (parser == NULL) {
+		mrsh_buffer_finish(&input);
+		return TASK_STATUS_ERROR;
+	}
+
+	expr = mrsh_parse_arithm_expr(parser);
+	ret = TASK_STATUS_ERROR;
+	if (expr == NULL) {
+		err_msg = mrsh_parser_error(parser, &err_pos);
+		if (err_msg != NULL) {
+			fprintf(stderr, "%s (arithmetic %d:%d): %s\n",
+				ctx->state->frame->argv[0], err_pos.line, err_pos.column,
+				err_msg);
+		} else {
+			fprintf(stderr, "expected an arithmetic expression\n");
+		}
+	} else if (mrsh_run_arithm_expr(ctx->state, expr, &result)) {
+		snprintf(buf, sizeof(buf), "%ld", result);
+		ws = mrsh_word_string_create(strdup(buf), false);
+		ws->split_fields = true;
+		swap_words(word_ptr, &ws->word);
+		ret = 0;
+	}
+	mrsh_arithm_expr_destroy(expr);
+	mrsh_parser_destroy(parser);
+	mrsh_buffer_finish(&input);
+	return ret;
+}
+
 static int _run_word(struct mrsh_context *ctx, struct mrsh_word **word_ptr,
 		bool double_quoted) {
 	struct mrsh_word *word = *word_ptr;
@@ -560,50 +611,8 @@ static int _run_word(struct mrsh_context *ctx, struct mrsh_word **word_ptr,
 		return 0;
 	case MRSH_WORD_COMMAND:
 		return run_word_command(ctx, word_ptr);
-	case MRSH_WORD_ARITHMETIC:;
-		
-		
-		struct mrsh_word_arithmetic *wa = mrsh_word_get_arithmetic(word);
-		ret = run_word(ctx, &wa->body);
-		if (ret < 0) {
-			return ret;
-		}
-
-		char *body_str = mrsh_word_str(wa->body);
-		struct mrsh_parser *parser =
-			mrsh_parser_with_data(body_str, strlen(body_str));
-		free(body_str);
-		struct mrsh_arithm_expr *expr = mrsh_parse_arithm_expr(parser);
-		if (expr == NULL) {
-			struct mrsh_position err_pos;
-			const char *err_msg = mrsh_parser_error(parser, &err_pos);
-			if (err_msg != NULL) {
-				
-				fprintf(stderr, "%s (arithmetic %d:%d): %s\n",
-					ctx->state->frame->argv[0], err_pos.line,
-					err_pos.column, err_msg);
-			} else {
-				fprintf(stderr, "expected an arithmetic expression\n");
-			}
-			ret = TASK_STATUS_ERROR;
-		} else {
-			long result;
-			if (!mrsh_run_arithm_expr(ctx->state, expr, &result)) {
-				ret = TASK_STATUS_ERROR;
-			} else {
-				char buf[32];
-				snprintf(buf, sizeof(buf), "%ld", result);
-
-				struct mrsh_word_string *ws =
-					mrsh_word_string_create(strdup(buf), false);
-				ws->split_fields = true;
-				swap_words(word_ptr, &ws->word);
-				ret = 0;
-			}
-		}
-		mrsh_arithm_expr_destroy(expr);
-		mrsh_parser_destroy(parser);
-		return ret;
+	case MRSH_WORD_ARITHMETIC:
+		return run_word_arithmetic(ctx, word_ptr);
 	case MRSH_WORD_LIST:;
 		struct mrsh_word_list *wl = mrsh_word_get_list(word);
 
@@ -680,30 +689,52 @@ int run_word(struct mrsh_context *ctx, struct mrsh_word **word_ptr) {
 	return _run_word(ctx, word_ptr, false);
 }
 
-int expand_word(struct mrsh_context *ctx, const struct mrsh_word *_word,
+int expand_word(struct mrsh_context *ctx, const struct mrsh_word *src,
 		struct mrsh_array *expanded_fields) {
-	struct mrsh_word *word = mrsh_word_copy(_word);
+	struct mrsh_word *word;
+	const struct mrsh_word_string *literal;
+	struct mrsh_array fields = {0};
+	const char *ifs;
+	char *str;
+	bool noglob;
+	int ret;
+	size_t i;
+
+	noglob = ctx->state->options & MRSH_OPT_NOGLOB;
+	if (src->type == MRSH_WORD_STRING) {
+		literal = mrsh_word_get_string(src);
+		if (!literal->split_fields && (literal->single_quoted ||
+				(literal->str[0] != '~' &&
+				(noglob || !strpbrk(literal->str, "*?[]"))))) {
+			str = strdup(literal->str);
+			if (str == NULL || mrsh_array_add(expanded_fields, str) < 0) {
+				free(str);
+				return TASK_STATUS_ERROR;
+			}
+			return 0;
+		}
+	}
+
+	word = mrsh_word_copy(src);
 	expand_tilde(ctx->state, &word, false);
 
-	int ret = run_word(ctx, &word);
+	ret = run_word(ctx, &word);
 	if (ret < 0) {
+		mrsh_word_destroy(word);
 		return ret;
 	}
 
-	struct mrsh_array fields = {0};
-	const char *ifs = mrsh_env_get(ctx->state, "IFS", NULL);
+	ifs = mrsh_env_get(ctx->state, "IFS", NULL);
 	split_fields(&fields, word, ifs);
 	mrsh_word_destroy(word);
 
 	if (ctx->state->options & MRSH_OPT_NOGLOB) {
 		get_fields_str(expanded_fields, &fields);
-	} else {
-		if (!expand_pathnames(expanded_fields, &fields)) {
-			return TASK_STATUS_ERROR;
-		}
+	} else if (!expand_pathnames(expanded_fields, &fields)) {
+		ret = TASK_STATUS_ERROR;
 	}
 
-	for (size_t i = 0; i < fields.len; ++i) {
+	for (i = 0; i < fields.len; ++i) {
 		mrsh_word_destroy(fields.data[i]);
 	}
 	mrsh_array_finish(&fields);

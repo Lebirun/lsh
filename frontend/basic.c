@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
+#include <lsh/array.h>
 #include <lsh/buffer.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,9 +14,9 @@
 
 #define BASIC_HISTORY_COUNT 32
 
-static char *basic_history[BASIC_HISTORY_COUNT]
+static struct mrsh_array basic_history
 	__attribute__((section(".bss.hot.user")));
-static int basic_history_count
+static size_t basic_history_start
 	__attribute__((section(".bss.hot.user")));
 
 static void basic_write(const char *text, size_t length) {
@@ -39,23 +40,13 @@ static const char *basic_line(const struct mrsh_buffer *buffer,
 	return buffer->data + initial_len;
 }
 
-static void basic_move_left(size_t count) {
+static void basic_move(size_t count, char direction) {
 	char sequence[32];
 	int length;
 
 	if (count == 0) return;
-	length = snprintf(sequence, sizeof(sequence), "\033[%luD",
-		(unsigned long)count);
-	if (length > 0) basic_write(sequence, (size_t)length);
-}
-
-static void basic_move_right(size_t count) {
-	char sequence[32];
-	int length;
-
-	if (count == 0) return;
-	length = snprintf(sequence, sizeof(sequence), "\033[%luC",
-		(unsigned long)count);
+	length = snprintf(sequence, sizeof(sequence), "\033[%lu%c",
+		(unsigned long)count, direction);
 	if (length > 0) basic_write(sequence, (size_t)length);
 }
 
@@ -64,37 +55,42 @@ static void basic_redraw(const char *prompt, const char *line,
 	basic_puts("\r\033[2K");
 	basic_puts(prompt);
 	basic_write(line, length);
-	if (cursor < length) basic_move_left(length - cursor);
+	if (cursor < length) basic_move(length - cursor, 'D');
 }
 
 static void basic_add_history(const char *line, size_t length) {
+	const char *last;
 	char *entry;
-	int i;
 
 	if (length == 0) return;
-	if (basic_history_count > 0 &&
-		strlen(basic_history[basic_history_count - 1]) == length &&
-		memcmp(basic_history[basic_history_count - 1], line, length) == 0)
-		return;
+	if (basic_history.len > 0) {
+		last = basic_history.data[(basic_history_start + basic_history.len - 1)
+			% BASIC_HISTORY_COUNT];
+		if (strlen(last) == length && memcmp(last, line, length) == 0)
+			return;
+	}
 	entry = malloc(length + 1);
 	if (entry == NULL) return;
 	memcpy(entry, line, length);
 	entry[length] = '\0';
-	if (basic_history_count == BASIC_HISTORY_COUNT) {
-		free(basic_history[0]);
-		for (i = 1; i < BASIC_HISTORY_COUNT; i++)
-			basic_history[i - 1] = basic_history[i];
-		basic_history_count--;
+	if (basic_history.len == BASIC_HISTORY_COUNT) {
+		free(basic_history.data[basic_history_start]);
+		basic_history.data[basic_history_start] = entry;
+		basic_history_start = (basic_history_start + 1) % BASIC_HISTORY_COUNT;
+	} else if (mrsh_array_add(&basic_history, entry) < 0) {
+		free(entry);
 	}
-	basic_history[basic_history_count++] = entry;
 }
 
-static int basic_replace_line(struct mrsh_buffer *buffer, size_t initial_len,
-		const char *line, size_t length) {
-	buffer->len = initial_len;
-	if (length == 0) return 1;
-	return mrsh_buffer_append(buffer, line, length) ? 1 : 0;
-}
+enum basic_key {
+	KEY_UP = 256,
+	KEY_DOWN,
+	KEY_RIGHT,
+	KEY_LEFT,
+	KEY_HOME,
+	KEY_END,
+	KEY_DELETE,
+};
 
 static int basic_read_escape(void) {
 	char first;
@@ -104,18 +100,18 @@ static int basic_read_escape(void) {
 	if (read(STDIN_FILENO, &first, 1) != 1) return 27;
 	if (first != '[' && first != 'O') return 27;
 	if (read(STDIN_FILENO, &second, 1) != 1) return 27;
-	if (second == 'A') return 1000;
-	if (second == 'B') return 1001;
-	if (second == 'C') return 1002;
-	if (second == 'D') return 1003;
-	if (second == 'H') return 1004;
-	if (second == 'F') return 1005;
+	if (second == 'A') return KEY_UP;
+	if (second == 'B') return KEY_DOWN;
+	if (second == 'C') return KEY_RIGHT;
+	if (second == 'D') return KEY_LEFT;
+	if (second == 'H') return KEY_HOME;
+	if (second == 'F') return KEY_END;
 	if (first == '[' && second >= '0' && second <= '9') {
 		if (read(STDIN_FILENO, &third, 1) != 1) return 27;
 		if (third == '~') {
-			if (second == '1' || second == '7') return 1004;
-			if (second == '3') return 1006;
-			if (second == '4' || second == '8') return 1005;
+			if (second == '1' || second == '7') return KEY_HOME;
+			if (second == '3') return KEY_DELETE;
+			if (second == '4' || second == '8') return KEY_END;
 		}
 	}
 	return 27;
@@ -168,8 +164,11 @@ size_t __attribute__((section(".text.hot.user"))) interactive_next(
 	size_t length;
 	size_t cursor;
 	size_t tail;
+	size_t start;
+	size_t end;
+	size_t result = 0;
+	size_t history_index;
 	int key;
-	int history_index;
 	char c;
 	char *position;
 
@@ -187,120 +186,115 @@ size_t __attribute__((section(".text.hot.user"))) interactive_next(
 	initial_len = buffer->len;
 	length = 0;
 	cursor = 0;
-	history_index = basic_history_count;
+	history_index = basic_history.len;
 	basic_puts(prompt);
 	for (;;) {
 		n_read = read(STDIN_FILENO, &c, 1);
 		if (n_read <= 0) {
 			if (n_read < 0 && errno == EINTR) continue;
-			tcsetattr(STDIN_FILENO, TCSANOW, &saved);
-			return 0;
+			break;
 		}
 		key = (unsigned char)c;
-		if (key == 27) key = basic_read_escape();
-		if (key == '\r' || key == '\n') {
-			basic_puts("\r\n");
-			if (initial_len == 0 && length > 0)
-				basic_add_history(basic_line(buffer, initial_len), length);
-			if (!mrsh_buffer_append_char(buffer, '\n')) {
-				tcsetattr(STDIN_FILENO, TCSANOW, &saved);
-				return 0;
+		switch (key) {
+		case 27: key = basic_read_escape(); break;
+		case 1: key = KEY_HOME; break;
+		case 2: key = KEY_LEFT; break;
+		case 5: key = KEY_END; break;
+		case 6: key = KEY_RIGHT; break;
+		case 14: key = KEY_DOWN; break;
+		case 16: key = KEY_UP; break;
+		}
+		if (key == '\r' || key == '\n' || key == 3) {
+			if (key == 3) {
+				basic_puts("^C\r\n");
+				buffer->len = initial_len;
+			} else {
+				basic_puts("\r\n");
+				if (initial_len == 0 && length > 0)
+					basic_add_history(buffer->data, length);
 			}
-			tcsetattr(STDIN_FILENO, TCSANOW, &saved);
-			return buffer->len - initial_len;
+			if (mrsh_buffer_append_char(buffer, '\n'))
+				result = buffer->len - initial_len;
+			break;
 		}
-		if (key == 4 && length == 0) {
-			tcsetattr(STDIN_FILENO, TCSANOW, &saved);
-			return 0;
-		}
-		if (key == 3) {
-			basic_puts("^C\r\n");
-			buffer->len = initial_len;
-			if (!mrsh_buffer_append_char(buffer, '\n')) {
-				tcsetattr(STDIN_FILENO, TCSANOW, &saved);
-				return 0;
-			}
-			tcsetattr(STDIN_FILENO, TCSANOW, &saved);
-			return 1;
-		}
+		if (key == 4 && length == 0) break;
 		if (key == 12) {
 			basic_puts("\033[H\033[2J");
 			basic_redraw(prompt, basic_line(buffer, initial_len), length,
 				cursor);
 			continue;
 		}
-		if (key == 127 || key == '\b') {
-			if (cursor > 0) {
-				position = buffer->data + initial_len;
-				memmove(position + cursor - 1, position + cursor,
-					length - cursor);
-				buffer->len--;
-				length--;
-				cursor--;
-				basic_redraw(prompt, position, length, cursor);
-			}
-			continue;
-		}
-		if (key == 1000 || key == 1001) {
-			if (key == 1000 && history_index > 0) history_index--;
-			if (key == 1001 && history_index < basic_history_count)
+		if (key == KEY_UP || key == KEY_DOWN) {
+			if (key == KEY_UP) {
+				if (history_index > 0) history_index--;
+			} else if (history_index < basic_history.len) {
 				history_index++;
-			if (history_index < basic_history_count) {
-				length = strlen(basic_history[history_index]);
-				if (!basic_replace_line(buffer, initial_len,
-						basic_history[history_index], length)) {
-					tcsetattr(STDIN_FILENO, TCSANOW, &saved);
-					return 0;
-				}
-			} else {
-				length = 0;
-				buffer->len = initial_len;
+			}
+			buffer->len = initial_len;
+			length = 0;
+			if (history_index < basic_history.len) {
+				position = basic_history.data[(basic_history_start + history_index)
+					% BASIC_HISTORY_COUNT];
+				length = strlen(position);
+				if (!mrsh_buffer_append(buffer, position, length)) break;
 			}
 			cursor = length;
 			basic_redraw(prompt, basic_line(buffer, initial_len), length,
 				cursor);
 			continue;
 		}
-		if (key == 1002) {
+		if (key == KEY_RIGHT) {
 			if (cursor < length) {
-				basic_move_right(1);
+				basic_move(1, 'C');
 				cursor++;
 			}
 			continue;
 		}
-		if (key == 1003) {
+		if (key == KEY_LEFT) {
 			if (cursor > 0) {
-				basic_move_left(1);
+				basic_move(1, 'D');
 				cursor--;
 			}
 			continue;
 		}
-		if (key == 1004) {
-			basic_move_left(cursor);
+		if (key == KEY_HOME) {
+			basic_move(cursor, 'D');
 			cursor = 0;
 			continue;
 		}
-		if (key == 1005) {
-			basic_move_right(length - cursor);
+		if (key == KEY_END) {
+			basic_move(length - cursor, 'C');
 			cursor = length;
 			continue;
 		}
-		if (key == 1006 || key == 4) {
-			if (cursor < length) {
-				position = buffer->data + initial_len;
-				memmove(position + cursor, position + cursor + 1,
-					length - cursor - 1);
-				buffer->len--;
-				length--;
-				basic_redraw(prompt, position, length, cursor);
-			}
+		start = end = cursor;
+		switch (key) {
+		case 127:
+		case '\b':
+			if (cursor > 0) start--;
+			break;
+		case 4:
+		case KEY_DELETE:
+			if (cursor < length) end++;
+			break;
+		case 11:
+			end = length;
+			break;
+		case 21:
+			start = 0;
+			break;
+		}
+		if (start < end) {
+			position = buffer->data + initial_len;
+			memmove(position + start, position + end, length - end);
+			buffer->len -= end - start;
+			length -= end - start;
+			cursor = start;
+			basic_redraw(prompt, position, length, cursor);
 			continue;
 		}
-		if (key < 32 || key > 126) continue;
-		if (mrsh_buffer_reserve(buffer, 1) == NULL) {
-			tcsetattr(STDIN_FILENO, TCSANOW, &saved);
-			return 0;
-		}
+		if (key < 32 || key >= 127) continue;
+		if (mrsh_buffer_reserve(buffer, 1) == NULL) break;
 		position = buffer->data + initial_len;
 		tail = length - cursor;
 		memmove(position + cursor + 1, position + cursor, tail);
@@ -309,6 +303,8 @@ size_t __attribute__((section(".text.hot.user"))) interactive_next(
 		length++;
 		cursor++;
 		basic_write(position + cursor - 1, tail + 1);
-		basic_move_left(tail);
+		basic_move(tail, 'D');
 	}
+	tcsetattr(STDIN_FILENO, TCSANOW, &saved);
+	return result;
 }

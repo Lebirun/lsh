@@ -171,6 +171,9 @@ int builtin_trap(struct mrsh_state *state, int argc, char *argv[]) {
 		action = MRSH_TRAP_CATCH;
 
 		parser = mrsh_parser_with_data(action_str, strlen(action_str));
+		if (parser == NULL) {
+			return 1;
+		}
 		program = mrsh_parse_program(parser);
 
 		err_msg = mrsh_parser_error(parser, &err_pos);

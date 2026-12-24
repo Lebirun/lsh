@@ -94,5 +94,8 @@ else
 
 fi
 
-
-
+alias short='echo expanded'
+alias long_alias_name=echo
+short first && long_alias_name second
+eval 'echo eval first' '&& echo eval second'
+command true && echo 'command called a builtin'

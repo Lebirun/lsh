@@ -138,7 +138,7 @@ void expand_tilde(struct mrsh_state *state, struct mrsh_word **word_ptr,
 struct split_fields_data {
 	struct mrsh_array *fields;
 	struct mrsh_word_list *cur_field;
-	const char *ifs, *ifs_non_space;
+	const char *ifs;
 	bool in_ifs, in_ifs_non_space;
 };
 
@@ -153,9 +153,17 @@ static void add_to_cur_field(struct split_fields_data *data,
 
 static void _split_fields(struct split_fields_data *data,
 		const struct mrsh_word *word) {
+	const struct mrsh_word_string *ws;
+	const struct mrsh_word_list *wl;
+	struct mrsh_buffer buf = {0};
+	char *str;
+	char c;
+	size_t i;
+	bool is_ifs_non_space;
+
 	switch (word->type) {
-	case MRSH_WORD_STRING:;
-		const struct mrsh_word_string *ws = mrsh_word_get_string(word);
+	case MRSH_WORD_STRING:
+		ws = mrsh_word_get_string(word);
 
 		if (ws->single_quoted || !ws->split_fields) {
 			add_to_cur_field(data, mrsh_word_copy(word));
@@ -163,20 +171,17 @@ static void _split_fields(struct split_fields_data *data,
 			return;
 		}
 
-		struct mrsh_buffer buf = {0};
-		size_t len = strlen(ws->str);
-		for (size_t i = 0; i < len; ++i) {
-			char c = ws->str[i];
+		for (i = 0; (c = ws->str[i]) != '\0'; ++i) {
 			if (strchr(data->ifs, c) == NULL) {
 				mrsh_buffer_append_char(&buf, c);
 				data->in_ifs = data->in_ifs_non_space = false;
 				continue;
 			}
 
-			bool is_ifs_non_space = strchr(data->ifs_non_space, c) != NULL;
+			is_ifs_non_space = !isspace((unsigned char)c);
 			if (!data->in_ifs || (is_ifs_non_space && data->in_ifs_non_space)) {
 				mrsh_buffer_append_char(&buf, '\0');
-				char *str = mrsh_buffer_steal(&buf);
+				str = mrsh_buffer_steal(&buf);
 				add_to_cur_field(data,
 					&mrsh_word_string_create(str, false)->word);
 				data->cur_field = NULL;
@@ -188,24 +193,23 @@ static void _split_fields(struct split_fields_data *data,
 
 		if (!data->in_ifs) {
 			mrsh_buffer_append_char(&buf, '\0');
-			char *str = mrsh_buffer_steal(&buf);
+			str = mrsh_buffer_steal(&buf);
 			add_to_cur_field(data,
 				&mrsh_word_string_create(str, false)->word);
 		}
 
 		mrsh_buffer_finish(&buf);
 		break;
-	case MRSH_WORD_LIST:;
-		const struct mrsh_word_list *wl = mrsh_word_get_list(word);
+	case MRSH_WORD_LIST:
+		wl = mrsh_word_get_list(word);
 
 		if (wl->double_quoted) {
 			add_to_cur_field(data, mrsh_word_copy(word));
 			return;
 		}
 
-		for (size_t i = 0; i < wl->children.len; ++i) {
-			const struct mrsh_word *child = wl->children.data[i];
-			_split_fields(data, child);
+		for (i = 0; i < wl->children.len; ++i) {
+			_split_fields(data, wl->children.data[i]);
 		}
 		break;
 	default:
@@ -215,6 +219,8 @@ static void _split_fields(struct split_fields_data *data,
 
 void split_fields(struct mrsh_array *fields, const struct mrsh_word *word,
 		const char *ifs) {
+	struct split_fields_data data = {0};
+
 	if (ifs == NULL) {
 		ifs = " \t\n";
 	} else if (ifs[0] == '\0') {
@@ -222,24 +228,10 @@ void split_fields(struct mrsh_array *fields, const struct mrsh_word *word,
 		return;
 	}
 
-	size_t ifs_len = strlen(ifs);
-	char *ifs_non_space = calloc(ifs_len, sizeof(char));
-	size_t ifs_non_space_len = 0;
-	for (size_t i = 0; i < ifs_len; ++i) {
-		if (!isspace(ifs[i])) {
-			ifs_non_space[ifs_non_space_len++] = ifs[i];
-		}
-	}
-
-	struct split_fields_data data = {
-		.fields = fields,
-		.ifs = ifs,
-		.ifs_non_space = ifs_non_space,
-		.in_ifs = true,
-	};
+	data.fields = fields;
+	data.ifs = ifs;
+	data.in_ifs = true;
 	_split_fields(&data, word);
-
-	free(ifs_non_space);
 }
 
 void get_fields_str(struct mrsh_array *strs, const struct mrsh_array *fields) {

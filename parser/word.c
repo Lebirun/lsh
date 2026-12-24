@@ -48,19 +48,16 @@ static struct mrsh_word *single_quotes(struct mrsh_parser *parser) {
 }
 
 size_t peek_name(struct mrsh_parser *parser, bool in_braces) {
-	
-	
-	
+	size_t i = 0;
+	unsigned char c;
+
 
 	if (!symbol(parser, TOKEN)) {
-		return false;
+		return 0;
 	}
 
-	size_t i = 0;
-	while (true) {
-		parser_peek(parser, NULL, i + 1);
-
-		char c = parser->buf.data[i];
+	while (parser_peek(parser, NULL, i + 1) == i + 1) {
+		c = parser_data(parser)[i];
 		if (c != '_' && !isalnum(c)) {
 			break;
 		} else if (i == 0 && isdigit(c) && !in_braces) {
@@ -74,15 +71,15 @@ size_t peek_name(struct mrsh_parser *parser, bool in_braces) {
 }
 
 size_t peek_word(struct mrsh_parser *parser, char end) {
+	size_t i = 0;
+	unsigned char c;
+
 	if (!symbol(parser, TOKEN)) {
-		return false;
+		return 0;
 	}
 
-	size_t i = 0;
-	while (true) {
-		parser_peek(parser, NULL, i + 1);
-
-		char c = parser->buf.data[i];
+	while (parser_peek(parser, NULL, i + 1) == i + 1) {
+		c = parser_data(parser)[i];
 
 		switch (c) {
 		case '\0':
@@ -93,7 +90,7 @@ size_t peek_word(struct mrsh_parser *parser, char end) {
 		case '`':
 		case '\'':
 		case '"':
-		case '\\': 
+		case '\\':
 			return 0;
 		}
 
@@ -103,17 +100,22 @@ size_t peek_word(struct mrsh_parser *parser, char end) {
 
 		++i;
 	}
+	return 0;
 }
 
 bool token(struct mrsh_parser *parser, const char *str,
 		struct mrsh_range *range) {
+	struct mrsh_position begin;
+	size_t len;
+	size_t word_len;
+
 	if (!symbol(parser, TOKEN)) {
 		return false;
 	}
 
-	struct mrsh_position begin = parser->pos;
+	begin = parser->pos;
 
-	size_t len = strlen(str);
+	len = strlen(str);
 	assert(len > 0);
 
 	if (len == 1 && !isalpha(str[0])) {
@@ -122,8 +124,8 @@ bool token(struct mrsh_parser *parser, const char *str,
 		}
 		parser_read_char(parser);
 	} else {
-		size_t word_len = peek_word(parser, 0);
-		if (len != word_len || strncmp(parser->buf.data, str, word_len) != 0) {
+		word_len = peek_word(parser, 0);
+		if (len != word_len || strncmp(parser_data(parser), str, word_len) != 0) {
 			return false;
 		}
 		
@@ -467,16 +469,22 @@ struct mrsh_word *expect_dollar(struct mrsh_parser *parser) {
 struct mrsh_word *back_quotes(struct mrsh_parser *parser) {
 	struct mrsh_position begin = parser->pos;
 
-	char c = parser_read_char(parser);
+	struct mrsh_buffer buf = {0};
+	struct mrsh_parser *subparser = NULL;
+	struct mrsh_program *prog;
+	struct mrsh_word_command *wc;
+	const char *err_msg;
+	char c;
+	char next[2];
+
+	c = parser_read_char(parser);
 	assert(c == '`');
 
-	struct mrsh_buffer buf = {0};
-
 	while (true) {
-		char c = parser_peek_char(parser);
+		c = parser_peek_char(parser);
 		if (c == '\0') {
 			parser_set_error(parser, "back quotes not terminated");
-			return NULL;
+			goto error;
 		}
 		if (c == '`') {
 			parser_read_char(parser);
@@ -484,8 +492,9 @@ struct mrsh_word *back_quotes(struct mrsh_parser *parser) {
 		}
 		if (c == '\\') {
 			
-			char next[2];
-			parser_peek(parser, next, sizeof(next));
+			if (parser_peek(parser, next, sizeof(next)) != sizeof(next)) {
+				goto error;
+			}
 			switch (next[1]) {
 			case '$':
 			case '`':
@@ -502,15 +511,19 @@ struct mrsh_word *back_quotes(struct mrsh_parser *parser) {
 			parser_read_char(parser);
 		}
 
-		mrsh_buffer_append_char(&buf, c);
+		if (!mrsh_buffer_append_char(&buf, c)) {
+			parser_set_error(parser, "failed to allocate back quotes");
+			goto error;
+		}
 	}
 
-	struct mrsh_parser *subparser = mrsh_parser_with_data(buf.data, buf.len);
+	subparser = mrsh_parser_with_buffer(&buf);
 	if (subparser == NULL) {
+		parser_set_error(parser, "failed to allocate back quote parser");
 		goto error;
 	}
-	struct mrsh_program *prog = mrsh_parse_program(subparser);
-	const char *err_msg = mrsh_parser_error(subparser, NULL);
+	prog = mrsh_parse_program(subparser);
+	err_msg = mrsh_parser_error(subparser, NULL);
 	if (err_msg != NULL) {
 		
 		parser_set_error(parser, err_msg);
@@ -521,7 +534,7 @@ struct mrsh_word *back_quotes(struct mrsh_parser *parser) {
 
 	mrsh_buffer_finish(&buf);
 
-	struct mrsh_word_command *wc = mrsh_word_command_create(prog, true);
+	wc = mrsh_word_command_create(prog, true);
 	wc->range.begin = begin;
 	wc->range.end = parser->pos;
 	return &wc->word;

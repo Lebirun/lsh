@@ -144,3 +144,16 @@ echo "output is $output"
 
 
 
+
+shift_args() {
+	shift
+	printf '%s:%s:%s\n' "$#" "$1" "$2"
+	shift 2
+	printf '%s\n' "$#"
+	set -- replacement
+	printf '%s\n' "$1"
+}
+
+set -- outer
+shift_args first second third
+printf '%s\n' "$1"

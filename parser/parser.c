@@ -5,11 +5,15 @@
 #include <lsh/buffer.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include "ast.h"
 #include "parser.h"
+
+#define SCRIPT_READ_SIZE 4096
 
 const struct symbol operators[] = {
 	{ DLESSDASH, "<<-" },
@@ -51,28 +55,67 @@ const char *const keywords[] = {
 const size_t keywords_len = sizeof(keywords) / sizeof(keywords[0]);
 
 static struct mrsh_parser *parser_create(void) {
-	struct mrsh_parser *parser = calloc(1, sizeof(struct mrsh_parser));
-	parser->fd = -1;
-	parser->pos.line = parser->pos.column = 1;
+	struct mrsh_parser *parser;
+
+	parser = calloc(1, sizeof(*parser));
+	if (parser != NULL) {
+		parser->fd = -1;
+		parser->pos.line = parser->pos.column = 1;
+	}
 	return parser;
 }
 
 struct mrsh_parser *mrsh_parser_with_fd(int fd) {
 	struct mrsh_parser *parser = parser_create();
-	parser->fd = fd;
+
+	if (parser != NULL) {
+		parser->fd = fd;
+	}
+	return parser;
+}
+
+struct mrsh_parser *parser_with_script_fd(int fd) {
+	struct mrsh_parser *parser = mrsh_parser_with_fd(fd);
+	struct stat st;
+
+	if (parser != NULL && fd != STDIN_FILENO && fstat(fd, &st) == 0 &&
+			S_ISREG(st.st_mode) && st.st_size > 0) {
+		parser->read_ahead = st.st_size < SCRIPT_READ_SIZE ?
+			(unsigned int)st.st_size + 1 : SCRIPT_READ_SIZE;
+	}
 	return parser;
 }
 
 struct mrsh_parser *mrsh_parser_with_data(const char *buf, size_t len) {
-	struct mrsh_parser *parser = parser_create();
-	mrsh_buffer_append(&parser->buf, buf, len);
-	mrsh_buffer_append_char(&parser->buf, '\0');
+	struct mrsh_parser *parser;
+	char *data;
+
+	if (len == SIZE_MAX) {
+		return NULL;
+	}
+	parser = parser_create();
+	if (parser == NULL) {
+		return NULL;
+	}
+	data = mrsh_buffer_add(&parser->buf, len + 1);
+	if (data == NULL) {
+		free(parser);
+		return NULL;
+	}
+	if (len > 0) {
+		memcpy(data, buf, len);
+	}
+	data[len] = '\0';
+	parser->eof = true;
 	return parser;
 }
 
 struct mrsh_parser *mrsh_parser_with_buffer(struct mrsh_buffer *buf) {
 	struct mrsh_parser *parser = parser_create();
-	parser->in_buf = buf;
+
+	if (parser != NULL) {
+		parser->in_buf = buf;
+	}
 	return parser;
 }
 
@@ -91,12 +134,18 @@ static ssize_t parser_peek_fd(struct mrsh_parser *parser, size_t size) {
 	ssize_t n;
 	size_t n_read;
 	size_t read_size;
+	size_t space;
 
 	assert(parser->fd >= 0);
 
 	n_read = 0;
 	while (n_read < size) {
 		read_size = size - n_read;
+		if (read_size < parser->read_ahead) {
+			space = parser->buf.cap - parser->buf.len;
+			read_size = space >= read_size && space < parser->read_ahead ?
+				space : parser->read_ahead;
+		}
 		dst = mrsh_buffer_reserve(&parser->buf, read_size);
 		if (dst == NULL) {
 			return -1;
@@ -141,7 +190,9 @@ static ssize_t parser_peek_buffer(struct mrsh_parser *parser, size_t size) {
 		n_read = size;
 	}
 
-	mrsh_buffer_append(&parser->buf, parser->in_buf->data, n_read);
+	if (!mrsh_buffer_append(&parser->buf, parser->in_buf->data, n_read)) {
+		return -1;
+	}
 	memmove(parser->in_buf->data, parser->in_buf->data + n_read,
 		parser->in_buf->len - n_read);
 	parser->in_buf->len -= n_read;
@@ -150,10 +201,19 @@ static ssize_t parser_peek_buffer(struct mrsh_parser *parser, size_t size) {
 }
 
 size_t parser_peek(struct mrsh_parser *parser, char *buf, size_t size) {
-	if (size > parser->buf.len) {
-		size_t n_more = size - parser->buf.len;
+	size_t available = parser->buf.len - parser->buf_start;
+	size_t n_more;
+	ssize_t n_read;
 
-		ssize_t n_read;
+	if (size > available && !parser->eof) {
+		if (parser->buf_start > 0 && (parser->read_ahead > 0 ||
+				size >= parser->buf.cap - parser->buf_start)) {
+			memmove(parser->buf.data, parser_data(parser), available);
+			parser->buf.len = available;
+			parser->buf_start = 0;
+		}
+
+		n_more = size - available;
 		if (parser->fd >= 0) {
 			n_read = parser_peek_fd(parser, n_more);
 		} else if (parser->in_buf != NULL) {
@@ -161,23 +221,20 @@ size_t parser_peek(struct mrsh_parser *parser, char *buf, size_t size) {
 		} else {
 			n_read = 0;
 		}
-
-		if (n_read < 0) {
+		if (n_read < 0 || ((size_t)n_read < n_more &&
+				!mrsh_buffer_append_char(&parser->buf, '\0'))) {
 			parser_set_error(parser, "failed to read");
-			return 0; 
+			return 0;
 		}
-
-		if ((size_t)n_read < n_more) {
-			if (!parser->eof) {
-				mrsh_buffer_append_char(&parser->buf, '\0');
-				parser->eof = true;
-			}
-			size = parser->buf.len;
-		}
+		parser->eof = (size_t)n_read < n_more;
+		available = parser->buf.len - parser->buf_start;
 	}
 
-	if (buf != NULL) {
-		memcpy(buf, parser->buf.data, size);
+	if (size > available) {
+		size = available;
+	}
+	if (buf != NULL && size > 0) {
+		memcpy(buf, parser_data(parser), size);
 	}
 	return size;
 }
@@ -190,20 +247,26 @@ char parser_peek_char(struct mrsh_parser *parser) {
 
 size_t parser_read(struct mrsh_parser *parser, char *buf, size_t size) {
 	size_t n = parser_peek(parser, buf, size);
+	const char *data;
+	size_t i;
+
 	if (n > 0) {
-		for (size_t i = 0; i < n; ++i) {
-			assert(parser->buf.data[i] != '\0');
+		data = parser_data(parser);
+		for (i = 0; i < n; ++i) {
+			assert(data[i] != '\0');
 			++parser->pos.offset;
-			if (parser->buf.data[i] == '\n') {
+			if (data[i] == '\n') {
 				++parser->pos.line;
 				parser->pos.column = 1;
 			} else {
 				++parser->pos.column;
 			}
 		}
-		memmove(parser->buf.data, parser->buf.data + n, parser->buf.len - n);
-		parser->buf.len -= n;
 
+		parser->buf_start += n;
+		if (parser->buf_start == parser->buf.len) {
+			parser->buf_start = parser->buf.len = 0;
+		}
 		parser->continuation_line = false;
 	}
 	return n;
@@ -266,9 +329,23 @@ void parser_begin(struct mrsh_parser *parser) {
 
 
 static void next_symbol(struct mrsh_parser *parser) {
-	parser->has_sym = true;
+	char c;
+	const char *str;
+	size_t i;
+	size_t j;
 
-	char c = parser_peek_char(parser);
+	parser->has_sym = true;
+	c = parser_peek_char(parser);
+	while (isblank((unsigned char)c)) {
+		parser_read_char(parser);
+		c = parser_peek_char(parser);
+	}
+	if (c == '#') {
+		do {
+			parser_read_char(parser);
+			c = parser_peek_char(parser);
+		} while (c != '\0' && c != '\n');
+	}
 
 	if (c == '\0') {
 		parser->sym = EOF_TOKEN;
@@ -280,41 +357,19 @@ static void next_symbol(struct mrsh_parser *parser) {
 	}
 
 	if (is_operator_start(c)) {
-		for (size_t i = 0; i < operators_len; ++i) {
-			const char *str = operators[i].str;
-
-			size_t j;
+		for (i = 0; i < operators_len; ++i) {
+			str = operators[i].str;
 			for (j = 0; str[j] != '\0'; ++j) {
-				size_t n = j + 1;
-				size_t n_read = parser_peek(parser, NULL, n);
-				if (n != n_read || parser->buf.data[j] != str[j]) {
+				if (parser_peek(parser, NULL, j + 1) != j + 1 ||
+						parser_data(parser)[j] != str[j]) {
 					break;
 				}
 			}
-
 			if (str[j] == '\0') {
 				parser->sym = operators[i].name;
 				return;
 			}
 		}
-	}
-
-	if (isblank(c)) {
-		parser_read_char(parser);
-		next_symbol(parser);
-		return;
-	}
-
-	if (c == '#') {
-		while (true) {
-			char c = parser_peek_char(parser);
-			if (c == '\0' || c == '\n') {
-				break;
-			}
-			parser_read_char(parser);
-		}
-		next_symbol(parser);
-		return;
 	}
 
 	parser->sym = TOKEN;
@@ -379,7 +434,8 @@ bool mrsh_parser_continuation_line(struct mrsh_parser *parser) {
 }
 
 void mrsh_parser_reset(struct mrsh_parser *parser) {
-	parser->buf.len = 0;
+	parser->buf_start = parser->buf.len = 0;
+	parser->eof = false;
 	parser->has_sym = false;
 	parser->pos = (struct mrsh_position){0};
 }
