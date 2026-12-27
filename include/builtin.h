@@ -3,54 +3,54 @@
 
 #include <lsh/builtin.h>
 
-struct mrsh_state;
+struct lsh_state;
 
-typedef int (*mrsh_builtin_func)(struct mrsh_state *state,
+typedef int (*lsh_builtin_func)(struct lsh_state *state,
 	int argc, char *argv[]);
 
 void print_escaped(const char *value);
 
-int builtin_alias(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_bg(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_break(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_cd(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_command(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_colon(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_dot(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_eval(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_exec(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_exit(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_export(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_false(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_fg(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_getopts(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_hash(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_jobs(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_pwd(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_read(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_return(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_set(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_shift(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_times(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_trap(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_true(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_type(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_ulimit(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_umask(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_unalias(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_unset(struct mrsh_state *state, int argc, char *argv[]);
-int builtin_wait(struct mrsh_state *state, int argc, char *argv[]);
+int builtin_alias(struct lsh_state *state, int argc, char *argv[]);
+int builtin_bg(struct lsh_state *state, int argc, char *argv[]);
+int builtin_break(struct lsh_state *state, int argc, char *argv[]);
+int builtin_cd(struct lsh_state *state, int argc, char *argv[]);
+int builtin_command(struct lsh_state *state, int argc, char *argv[]);
+int builtin_colon(struct lsh_state *state, int argc, char *argv[]);
+int builtin_dot(struct lsh_state *state, int argc, char *argv[]);
+int builtin_eval(struct lsh_state *state, int argc, char *argv[]);
+int builtin_exec(struct lsh_state *state, int argc, char *argv[]);
+int builtin_exit(struct lsh_state *state, int argc, char *argv[]);
+int builtin_export(struct lsh_state *state, int argc, char *argv[]);
+int builtin_false(struct lsh_state *state, int argc, char *argv[]);
+int builtin_fg(struct lsh_state *state, int argc, char *argv[]);
+int builtin_getopts(struct lsh_state *state, int argc, char *argv[]);
+int builtin_hash(struct lsh_state *state, int argc, char *argv[]);
+int builtin_jobs(struct lsh_state *state, int argc, char *argv[]);
+int builtin_pwd(struct lsh_state *state, int argc, char *argv[]);
+int builtin_read(struct lsh_state *state, int argc, char *argv[]);
+int builtin_return(struct lsh_state *state, int argc, char *argv[]);
+int builtin_set(struct lsh_state *state, int argc, char *argv[]);
+int builtin_shift(struct lsh_state *state, int argc, char *argv[]);
+int builtin_times(struct lsh_state *state, int argc, char *argv[]);
+int builtin_trap(struct lsh_state *state, int argc, char *argv[]);
+int builtin_true(struct lsh_state *state, int argc, char *argv[]);
+int builtin_type(struct lsh_state *state, int argc, char *argv[]);
+int builtin_ulimit(struct lsh_state *state, int argc, char *argv[]);
+int builtin_umask(struct lsh_state *state, int argc, char *argv[]);
+int builtin_unalias(struct lsh_state *state, int argc, char *argv[]);
+int builtin_unset(struct lsh_state *state, int argc, char *argv[]);
+int builtin_wait(struct lsh_state *state, int argc, char *argv[]);
 
-int builtin_unspecified(struct mrsh_state *state, int argc, char *argv[]);
+int builtin_unspecified(struct lsh_state *state, int argc, char *argv[]);
 
-const char *state_get_options(struct mrsh_state *state);
+const char *state_get_options(struct lsh_state *state);
 
-struct mrsh_collect_var {
+struct lsh_collect_var {
 	const char *key, *value;
 };
 
 
-struct mrsh_collect_var *collect_vars(struct mrsh_state *state,
+struct lsh_collect_var *collect_vars(struct lsh_state *state,
 	uint32_t attribs, size_t *count);
 
 #endif

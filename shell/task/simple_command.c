@@ -18,16 +18,16 @@
 
 static void populate_env_iterator(const char *key, void *_var, void *_) {
 	(void)_;
-	struct mrsh_variable *var = _var;
-	if ((var->attribs & MRSH_VAR_ATTRIB_EXPORT)) {
+	struct lsh_variable *var = _var;
+	if ((var->attribs & LSH_VAR_ATTRIB_EXPORT)) {
 		setenv(key, var->value, 1);
 	}
 }
 
 
-static struct mrsh_process *init_child(struct mrsh_context *ctx, pid_t pid) {
-	struct mrsh_process *proc = process_create(ctx->state, pid);
-	if (ctx->state->options & MRSH_OPT_MONITOR) {
+static struct lsh_process *init_child(struct lsh_context *ctx, pid_t pid) {
+	struct lsh_process *proc = process_create(ctx->state, pid);
+	if (ctx->state->options & LSH_OPT_MONITOR) {
 		job_add_process(ctx->job, proc);
 
 		if (ctx->state->interactive && !ctx->background) {
@@ -64,17 +64,17 @@ static int wait_foreground_pid(pid_t pid) {
 	return TASK_STATUS_ERROR;
 }
 
-static int run_process(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
+static int run_process(struct lsh_context *ctx, struct lsh_simple_command *sc,
 		char **argv) {
-	struct mrsh_state *state = ctx->state;
-	struct mrsh_state_priv *priv = state_get_priv(state);
+	struct lsh_state *state = ctx->state;
+	struct lsh_state_priv *priv = state_get_priv(state);
 	char *path;
 	pid_t pid;
-	struct mrsh_process *process;
+	struct lsh_process *process;
 	int ret;
 
 	
-	assert(ctx->job != NULL || !(state->options & MRSH_OPT_MONITOR));
+	assert(ctx->job != NULL || !(state->options & LSH_OPT_MONITOR));
 
 	path = expand_path(ctx->state, argv[0], true, false);
 	if (!path) {
@@ -90,31 +90,31 @@ static int run_process(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
 	} else if (pid == 0) {
 		priv->child = true;
 		init_child(ctx, getpid());
-		if (state->options & MRSH_OPT_MONITOR) {
+		if (state->options & LSH_OPT_MONITOR) {
 			init_job_child_process(state);
 		} else {
 			set_job_control_traps(state, false);
 		}
 
 		for (size_t i = 0; i < sc->assignments.len; ++i) {
-			struct mrsh_assignment *assign = sc->assignments.data[i];
+			struct lsh_assignment *assign = sc->assignments.data[i];
 			uint32_t prev_attribs;
-			if (mrsh_env_get(state, assign->name, &prev_attribs)
-					&& (prev_attribs & MRSH_VAR_ATTRIB_READONLY)) {
+			if (lsh_env_get(state, assign->name, &prev_attribs)
+					&& (prev_attribs & LSH_VAR_ATTRIB_READONLY)) {
 				fprintf(stderr, "cannot modify readonly variable %s\n",
 						assign->name);
 				exit(1);
 			}
-			char *value = mrsh_word_str(assign->value);
+			char *value = lsh_word_str(assign->value);
 			setenv(assign->name, value, true);
 			free(value);
 		}
 
-		mrsh_hashtable_for_each(&priv->variables,
+		lsh_hashtable_for_each(&priv->variables,
 			populate_env_iterator, NULL);
 
 		for (size_t i = 0; i < sc->io_redirects.len; ++i) {
-			struct mrsh_io_redirect *redir = sc->io_redirects.data[i];
+			struct lsh_io_redirect *redir = sc->io_redirects.data[i];
 
 			int redir_fd;
 			int fd = process_redir(redir, &redir_fd);
@@ -143,7 +143,7 @@ static int run_process(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
 
 	free(path);
 
-	if (!(state->options & MRSH_OPT_MONITOR)) {
+	if (!(state->options & LSH_OPT_MONITOR)) {
 		return wait_foreground_pid(pid);
 	}
 
@@ -181,7 +181,7 @@ static bool dup_and_save_fd(int fd, int redir_fd, struct saved_fd *saved) {
 	return true;
 }
 
-static int run_builtin(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
+static int run_builtin(struct lsh_context *ctx, struct lsh_simple_command *sc,
 		int argc, char **argv) {
 	
 	
@@ -191,7 +191,7 @@ static int run_builtin(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
 	}
 
 	for (size_t i = 0; i < sc->io_redirects.len; ++i) {
-		struct mrsh_io_redirect *redir = sc->io_redirects.data[i];
+		struct lsh_io_redirect *redir = sc->io_redirects.data[i];
 		struct saved_fd *saved = &fds[i];
 
 		int redir_fd;
@@ -207,7 +207,7 @@ static int run_builtin(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
 
 	
 
-	int ret = mrsh_run_builtin(ctx->state, argc, argv);
+	int ret = lsh_run_builtin(ctx->state, argc, argv);
 
 	
 	
@@ -231,33 +231,33 @@ static int run_builtin(struct mrsh_context *ctx, struct mrsh_simple_command *sc,
 	return ret;
 }
 
-static int run_assignments(struct mrsh_context *ctx, struct mrsh_array *assignments) {
+static int run_assignments(struct lsh_context *ctx, struct lsh_array *assignments) {
 	for (size_t i = 0; i < assignments->len; ++i) {
-		struct mrsh_assignment *assign = assignments->data[i];
-		char *new_value = mrsh_word_str(assign->value);
-		uint32_t attribs = MRSH_VAR_ATTRIB_NONE;
-		if ((ctx->state->options & MRSH_OPT_ALLEXPORT)) {
-			attribs = MRSH_VAR_ATTRIB_EXPORT;
+		struct lsh_assignment *assign = assignments->data[i];
+		char *new_value = lsh_word_str(assign->value);
+		uint32_t attribs = LSH_VAR_ATTRIB_NONE;
+		if ((ctx->state->options & LSH_OPT_ALLEXPORT)) {
+			attribs = LSH_VAR_ATTRIB_EXPORT;
 		}
 		uint32_t prev_attribs = 0;
-		if (mrsh_env_get(ctx->state, assign->name, &prev_attribs) != NULL
-				&& (prev_attribs & MRSH_VAR_ATTRIB_READONLY)) {
+		if (lsh_env_get(ctx->state, assign->name, &prev_attribs) != NULL
+				&& (prev_attribs & LSH_VAR_ATTRIB_READONLY)) {
 			free(new_value);
 			fprintf(stderr, "cannot modify readonly variable %s\n",
 				assign->name);
 			return TASK_STATUS_ERROR;
 		}
-		mrsh_env_set(ctx->state, assign->name, new_value, attribs);
+		lsh_env_set(ctx->state, assign->name, new_value, attribs);
 		free(new_value);
 	}
 
 	return 0;
 }
 
-static int expand_assignments(struct mrsh_context *ctx,
-		struct mrsh_array *assignments) {
+static int expand_assignments(struct lsh_context *ctx,
+		struct lsh_array *assignments) {
 	for (size_t i = 0; i < assignments->len; ++i) {
-		struct mrsh_assignment *assign = assignments->data[i];
+		struct lsh_assignment *assign = assignments->data[i];
 		expand_tilde(ctx->state, &assign->value, true);
 		int ret = run_word(ctx, &assign->value);
 		if (ret < 0) {
@@ -267,20 +267,20 @@ static int expand_assignments(struct mrsh_context *ctx,
 	return 0;
 }
 
-int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc) {
-	struct mrsh_state *state = ctx->state;
-	struct mrsh_state_priv *priv = state_get_priv(state);
-	struct mrsh_simple_command expandable = {0};
-	struct mrsh_command *copy = NULL;
-	struct mrsh_array args = {0};
-	struct mrsh_io_redirect *redir;
-	struct mrsh_word **line_word_ptr;
+int run_simple_command(struct lsh_context *ctx, struct lsh_simple_command *sc) {
+	struct lsh_state *state = ctx->state;
+	struct lsh_state_priv *priv = state_get_priv(state);
+	struct lsh_simple_command expandable = {0};
+	struct lsh_command *copy = NULL;
+	struct lsh_array args = {0};
+	struct lsh_io_redirect *redir;
+	struct lsh_word **line_word_ptr;
 	char **argv;
 	int argc;
 	const char *argv_0;
 	char *ps4;
-	const struct mrsh_function *fn_def;
-	struct mrsh_command *body;
+	const struct lsh_function *fn_def;
+	struct lsh_command *body;
 	int ret = 0;
 	size_t i;
 	size_t j;
@@ -305,8 +305,8 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 		if (args.len > 0) {
 			expandable.io_redirects = sc->io_redirects;
 		}
-		copy = mrsh_command_copy(&expandable.command);
-		sc = mrsh_command_get_simple_command(copy);
+		copy = lsh_command_copy(&expandable.command);
+		sc = lsh_command_get_simple_command(copy);
 	}
 
 	ret = expand_assignments(ctx, &sc->assignments);
@@ -317,7 +317,7 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 		ret = run_assignments(ctx, &sc->assignments);
 		goto cleanup;
 	}
-	if (mrsh_array_add(&args, NULL) < 0) {
+	if (lsh_array_add(&args, NULL) < 0) {
 		ret = TASK_STATUS_ERROR;
 		goto cleanup;
 	}
@@ -330,7 +330,7 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 			goto cleanup;
 		}
 		for (j = 0; j < redir->here_document.len; ++j) {
-			line_word_ptr = (struct mrsh_word **)&redir->here_document.data[j];
+			line_word_ptr = (struct lsh_word **)&redir->here_document.data[j];
 			expand_tilde(state, line_word_ptr, false);
 			ret = run_word(ctx, line_word_ptr);
 			if (ret < 0) {
@@ -343,39 +343,39 @@ int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc)
 	argc = args.len - 1;
 	argv_0 = argv[0];
 
-	if ((state->options & MRSH_OPT_XTRACE)) {
-		ps4 = mrsh_get_ps4(state);
+	if ((state->options & LSH_OPT_XTRACE)) {
+		ps4 = lsh_get_ps4(state);
 		fprintf(stderr, "%s", ps4);
 		for (i = 0; i < (size_t)argc; ++i) {
 			fprintf(stderr, "%s%s", i > 0 ? " " : "", argv[i]);
 		}
 		fprintf(stderr, "\n");
-		mrsh_prompt_free(ps4);
+		lsh_prompt_free(ps4);
 	}
 
 	ret = -1;
-	fn_def = mrsh_hashtable_get(&priv->functions, argv_0);
+	fn_def = lsh_hashtable_get(&priv->functions, argv_0);
 	if (fn_def != NULL) {
 		if (!push_frame(state, argc, argv)) {
 			ret = TASK_STATUS_ERROR;
 			goto cleanup;
 		}
-		args = (struct mrsh_array){0};
-		body = mrsh_command_copy(fn_def->body);
+		args = (struct lsh_array){0};
+		body = lsh_command_copy(fn_def->body);
 		ret = run_command(ctx, body);
-		mrsh_command_destroy(body);
+		lsh_command_destroy(body);
 		pop_frame(state);
-	} else if (mrsh_has_builtin(argv_0)) {
+	} else if (lsh_has_builtin(argv_0)) {
 		ret = run_builtin(ctx, sc, argc, argv);
 	} else {
 		ret = run_process(ctx, sc, argv);
 	}
 
 cleanup:
-	mrsh_command_destroy(copy);
+	lsh_command_destroy(copy);
 	for (i = 0; i < args.len; ++i) {
 		free(args.data[i]);
 	}
-	mrsh_array_finish(&args);
+	lsh_array_finish(&args);
 	return ret;
 }

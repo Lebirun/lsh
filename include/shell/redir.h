@@ -3,6 +3,6 @@
 
 #include <lsh/ast.h>
 
-int process_redir(const struct mrsh_io_redirect *redir, int *redir_fd);
+int process_redir(const struct lsh_io_redirect *redir, int *redir_fd);
 
 #endif

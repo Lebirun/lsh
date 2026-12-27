@@ -16,7 +16,7 @@ static bool is_logname_char(char c) {
 		(c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
 }
 
-static ssize_t expand_tilde_at(struct mrsh_state *state, const char *str,
+static ssize_t expand_tilde_at(struct lsh_state *state, const char *str,
 		bool last, char **expanded_ptr) {
 	if (str[0] != '~') {
 		return -1;
@@ -40,7 +40,7 @@ static ssize_t expand_tilde_at(struct mrsh_state *state, const char *str,
 
 	const char *dir = NULL;
 	if (name == NULL) {
-		dir = mrsh_env_get(state, "HOME", NULL);
+		dir = lsh_env_get(state, "HOME", NULL);
 	} else {
 		struct passwd *pw = getpwnam(name);
 		if (pw != NULL) {
@@ -57,25 +57,25 @@ static ssize_t expand_tilde_at(struct mrsh_state *state, const char *str,
 	return slash - str;
 }
 
-static void _expand_tilde(struct mrsh_state *state, struct mrsh_word **word_ptr,
+static void _expand_tilde(struct lsh_state *state, struct lsh_word **word_ptr,
 		bool assignment, bool first, bool last) {
-	struct mrsh_word *word = *word_ptr;
+	struct lsh_word *word = *word_ptr;
 	switch (word->type) {
-	case MRSH_WORD_STRING:;
-		struct mrsh_word_string *ws = mrsh_word_get_string(word);
+	case LSH_WORD_STRING:;
+		struct lsh_word_string *ws = lsh_word_get_string(word);
 		if (ws->single_quoted) {
 			break;
 		}
 
-		struct mrsh_array words = {0};
+		struct lsh_array words = {0};
 
 		const char *str = ws->str;
 		if (first) {
 			char *expanded;
 			ssize_t offset = expand_tilde_at(state, str, last, &expanded);
 			if (offset >= 0) {
-				mrsh_array_add(&words,
-					mrsh_word_string_create(expanded, true));
+				lsh_array_add(&words,
+					lsh_word_string_create(expanded, true));
 				str += offset;
 			}
 		}
@@ -88,16 +88,16 @@ static void _expand_tilde(struct mrsh_state *state, struct mrsh_word **word_ptr,
 				}
 
 				char *slice = strndup(str, colon - str + 1);
-				mrsh_array_add(&words,
-					mrsh_word_string_create(slice, false));
+				lsh_array_add(&words,
+					lsh_word_string_create(slice, false));
 
 				str = colon + 1;
 
 				char *expanded;
 				ssize_t offset = expand_tilde_at(state, str, last, &expanded);
 				if (offset >= 0) {
-					mrsh_array_add(&words,
-						mrsh_word_string_create(expanded, true));
+					lsh_array_add(&words,
+						lsh_word_string_create(expanded, true));
 					str += offset;
 				}
 			}
@@ -105,22 +105,22 @@ static void _expand_tilde(struct mrsh_state *state, struct mrsh_word **word_ptr,
 
 		if (words.len > 0) {
 			char *trailing = strdup(str);
-			mrsh_array_add(&words,
-				mrsh_word_string_create(trailing, false));
+			lsh_array_add(&words,
+				lsh_word_string_create(trailing, false));
 
-			struct mrsh_word_list *wl = mrsh_word_list_create(&words, false);
+			struct lsh_word_list *wl = lsh_word_list_create(&words, false);
 			*word_ptr = &wl->word;
-			mrsh_word_destroy(word);
+			lsh_word_destroy(word);
 		}
 		break;
-	case MRSH_WORD_LIST:;
-		struct mrsh_word_list *wl = mrsh_word_get_list(word);
+	case LSH_WORD_LIST:;
+		struct lsh_word_list *wl = lsh_word_get_list(word);
 		if (wl->double_quoted) {
 			break;
 		}
 		for (size_t i = 0; i < wl->children.len; ++i) {
-			struct mrsh_word **child_ptr =
-				(struct mrsh_word **)&wl->children.data[i];
+			struct lsh_word **child_ptr =
+				(struct lsh_word **)&wl->children.data[i];
 			_expand_tilde(state, child_ptr, assignment, first && i == 0,
 				last && i == wl->children.len - 1);
 		}
@@ -130,60 +130,60 @@ static void _expand_tilde(struct mrsh_state *state, struct mrsh_word **word_ptr,
 	}
 }
 
-void expand_tilde(struct mrsh_state *state, struct mrsh_word **word_ptr,
+void expand_tilde(struct lsh_state *state, struct lsh_word **word_ptr,
 		bool assignment) {
 	_expand_tilde(state, word_ptr, assignment, true, true);
 }
 
 struct split_fields_data {
-	struct mrsh_array *fields;
-	struct mrsh_word_list *cur_field;
+	struct lsh_array *fields;
+	struct lsh_word_list *cur_field;
 	const char *ifs;
 	bool in_ifs, in_ifs_non_space;
 };
 
 static void add_to_cur_field(struct split_fields_data *data,
-		struct mrsh_word *word) {
+		struct lsh_word *word) {
 	if (data->cur_field == NULL) {
-		data->cur_field = mrsh_word_list_create(NULL, false);
-		mrsh_array_add(data->fields, data->cur_field);
+		data->cur_field = lsh_word_list_create(NULL, false);
+		lsh_array_add(data->fields, data->cur_field);
 	}
-	mrsh_array_add(&data->cur_field->children, word);
+	lsh_array_add(&data->cur_field->children, word);
 }
 
 static void _split_fields(struct split_fields_data *data,
-		const struct mrsh_word *word) {
-	const struct mrsh_word_string *ws;
-	const struct mrsh_word_list *wl;
-	struct mrsh_buffer buf = {0};
+		const struct lsh_word *word) {
+	const struct lsh_word_string *ws;
+	const struct lsh_word_list *wl;
+	struct lsh_buffer buf = {0};
 	char *str;
 	char c;
 	size_t i;
 	bool is_ifs_non_space;
 
 	switch (word->type) {
-	case MRSH_WORD_STRING:
-		ws = mrsh_word_get_string(word);
+	case LSH_WORD_STRING:
+		ws = lsh_word_get_string(word);
 
 		if (ws->single_quoted || !ws->split_fields) {
-			add_to_cur_field(data, mrsh_word_copy(word));
+			add_to_cur_field(data, lsh_word_copy(word));
 			data->in_ifs = data->in_ifs_non_space = false;
 			return;
 		}
 
 		for (i = 0; (c = ws->str[i]) != '\0'; ++i) {
 			if (strchr(data->ifs, c) == NULL) {
-				mrsh_buffer_append_char(&buf, c);
+				lsh_buffer_append_char(&buf, c);
 				data->in_ifs = data->in_ifs_non_space = false;
 				continue;
 			}
 
 			is_ifs_non_space = !isspace((unsigned char)c);
 			if (!data->in_ifs || (is_ifs_non_space && data->in_ifs_non_space)) {
-				mrsh_buffer_append_char(&buf, '\0');
-				str = mrsh_buffer_steal(&buf);
+				lsh_buffer_append_char(&buf, '\0');
+				str = lsh_buffer_steal(&buf);
 				add_to_cur_field(data,
-					&mrsh_word_string_create(str, false)->word);
+					&lsh_word_string_create(str, false)->word);
 				data->cur_field = NULL;
 				data->in_ifs = true;
 			} else if (is_ifs_non_space) {
@@ -192,19 +192,19 @@ static void _split_fields(struct split_fields_data *data,
 		}
 
 		if (!data->in_ifs) {
-			mrsh_buffer_append_char(&buf, '\0');
-			str = mrsh_buffer_steal(&buf);
+			lsh_buffer_append_char(&buf, '\0');
+			str = lsh_buffer_steal(&buf);
 			add_to_cur_field(data,
-				&mrsh_word_string_create(str, false)->word);
+				&lsh_word_string_create(str, false)->word);
 		}
 
-		mrsh_buffer_finish(&buf);
+		lsh_buffer_finish(&buf);
 		break;
-	case MRSH_WORD_LIST:
-		wl = mrsh_word_get_list(word);
+	case LSH_WORD_LIST:
+		wl = lsh_word_get_list(word);
 
 		if (wl->double_quoted) {
-			add_to_cur_field(data, mrsh_word_copy(word));
+			add_to_cur_field(data, lsh_word_copy(word));
 			return;
 		}
 
@@ -217,14 +217,14 @@ static void _split_fields(struct split_fields_data *data,
 	}
 }
 
-void split_fields(struct mrsh_array *fields, const struct mrsh_word *word,
+void split_fields(struct lsh_array *fields, const struct lsh_word *word,
 		const char *ifs) {
 	struct split_fields_data data = {0};
 
 	if (ifs == NULL) {
 		ifs = " \t\n";
 	} else if (ifs[0] == '\0') {
-		mrsh_array_add(fields, mrsh_word_copy(word));
+		lsh_array_add(fields, lsh_word_copy(word));
 		return;
 	}
 
@@ -234,10 +234,10 @@ void split_fields(struct mrsh_array *fields, const struct mrsh_word *word,
 	_split_fields(&data, word);
 }
 
-void get_fields_str(struct mrsh_array *strs, const struct mrsh_array *fields) {
+void get_fields_str(struct lsh_array *strs, const struct lsh_array *fields) {
 	for (size_t i = 0; i < fields->len; i++) {
-		struct mrsh_word *word = fields->data[i];
-		mrsh_array_add(strs, mrsh_word_str(word));
+		struct lsh_word *word = fields->data[i];
+		lsh_array_add(strs, lsh_word_str(word));
 	}
 }
 
@@ -253,10 +253,10 @@ static bool is_pathname_metachar(char c) {
 	}
 }
 
-static bool needs_pathname_expansion(const struct mrsh_word *word) {
+static bool needs_pathname_expansion(const struct lsh_word *word) {
 	switch (word->type) {
-	case MRSH_WORD_STRING:;
-		const struct mrsh_word_string *ws = mrsh_word_get_string(word);
+	case LSH_WORD_STRING:;
+		const struct lsh_word_string *ws = lsh_word_get_string(word);
 		if (ws->single_quoted) {
 			return false;
 		}
@@ -268,14 +268,14 @@ static bool needs_pathname_expansion(const struct mrsh_word *word) {
 			}
 		}
 		return false;
-	case MRSH_WORD_LIST:;
-		const struct mrsh_word_list *wl = mrsh_word_get_list(word);
+	case LSH_WORD_LIST:;
+		const struct lsh_word_list *wl = lsh_word_get_list(word);
 		if (wl->double_quoted) {
 			return false;
 		}
 
 		for (size_t i = 0; i < wl->children.len; i++) {
-			const struct mrsh_word *child = wl->children.data[i];
+			const struct lsh_word *child = wl->children.data[i];
 			if (needs_pathname_expansion(child)) {
 				return true;
 			}
@@ -287,26 +287,26 @@ static bool needs_pathname_expansion(const struct mrsh_word *word) {
 
 }
 
-static void _word_to_pattern(struct mrsh_buffer *buf,
-		const struct mrsh_word *word, bool quoted) {
+static void _word_to_pattern(struct lsh_buffer *buf,
+		const struct lsh_word *word, bool quoted) {
 	switch (word->type) {
-	case MRSH_WORD_STRING:;
-		const struct mrsh_word_string *ws = mrsh_word_get_string(word);
+	case LSH_WORD_STRING:;
+		const struct lsh_word_string *ws = lsh_word_get_string(word);
 
 		size_t len = strlen(ws->str);
 		for (size_t i = 0; i < len; i++) {
 			char c = ws->str[i];
 			if (is_pathname_metachar(c) && (quoted || ws->single_quoted)) {
-				mrsh_buffer_append_char(buf, '\\');
+				lsh_buffer_append_char(buf, '\\');
 			}
-			mrsh_buffer_append_char(buf, c);
+			lsh_buffer_append_char(buf, c);
 		}
 		break;
-	case MRSH_WORD_LIST:;
-		const struct mrsh_word_list *wl = mrsh_word_get_list(word);
+	case LSH_WORD_LIST:;
+		const struct lsh_word_list *wl = lsh_word_get_list(word);
 
 		for (size_t i = 0; i < wl->children.len; i++) {
-			const struct mrsh_word *child = wl->children.data[i];
+			const struct lsh_word *child = wl->children.data[i];
 			_word_to_pattern(buf, child, quoted || wl->double_quoted);
 		}
 		break;
@@ -315,25 +315,25 @@ static void _word_to_pattern(struct mrsh_buffer *buf,
 	}
 }
 
-char *word_to_pattern(const struct mrsh_word *word) {
+char *word_to_pattern(const struct lsh_word *word) {
 	if (!needs_pathname_expansion(word)) {
 		return NULL;
 	}
 
-	struct mrsh_buffer buf = {0};
+	struct lsh_buffer buf = {0};
 	_word_to_pattern(&buf, word, false);
-	mrsh_buffer_append_char(&buf, '\0');
-	return mrsh_buffer_steal(&buf);
+	lsh_buffer_append_char(&buf, '\0');
+	return lsh_buffer_steal(&buf);
 }
 
-bool expand_pathnames(struct mrsh_array *expanded,
-		const struct mrsh_array *fields) {
+bool expand_pathnames(struct lsh_array *expanded,
+		const struct lsh_array *fields) {
 	for (size_t i = 0; i < fields->len; ++i) {
-		const struct mrsh_word *field = fields->data[i];
+		const struct lsh_word *field = fields->data[i];
 
 		char *pattern = word_to_pattern(field);
 		if (pattern == NULL) {
-			mrsh_array_add(expanded, mrsh_word_str(field));
+			lsh_array_add(expanded, lsh_word_str(field));
 			continue;
 		}
 
@@ -341,11 +341,11 @@ bool expand_pathnames(struct mrsh_array *expanded,
 		int ret = glob(pattern, GLOB_NOSORT, NULL, &glob_buf);
 		if (ret == 0) {
 			for (size_t i = 0; i < glob_buf.gl_pathc; ++i) {
-				mrsh_array_add(expanded, strdup(glob_buf.gl_pathv[i]));
+				lsh_array_add(expanded, strdup(glob_buf.gl_pathv[i]));
 			}
 			globfree(&glob_buf);
 		} else if (ret == GLOB_NOMATCH) {
-			mrsh_array_add(expanded, mrsh_word_str(field));
+			lsh_array_add(expanded, lsh_word_str(field));
 		} else {
 			fprintf(stderr, "glob failed: %d\n", ret);
 			free(pattern);

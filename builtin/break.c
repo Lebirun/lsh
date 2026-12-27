@@ -9,7 +9,7 @@
 
 static const char break_usage[] = "usage: %s [n]\n";
 
-int builtin_break(struct mrsh_state *state, int argc, char *argv[]) {
+int builtin_break(struct lsh_state *state, int argc, char *argv[]) {
 	if (argc > 2) {
 		fprintf(stderr, break_usage, argv[0]);
 		return 1;
@@ -25,7 +25,7 @@ int builtin_break(struct mrsh_state *state, int argc, char *argv[]) {
 		}
 	}
 
-	struct mrsh_call_frame_priv *frame_priv = call_frame_get_priv(state->frame);
+	struct lsh_call_frame_priv *frame_priv = call_frame_get_priv(state->frame);
 
 	if (n > frame_priv->nloops) {
 		n = frame_priv->nloops;
@@ -33,6 +33,6 @@ int builtin_break(struct mrsh_state *state, int argc, char *argv[]) {
 
 	frame_priv->nloops -= n - 1;
 	frame_priv->branch_control =
-		strcmp(argv[0], "break") == 0 ? MRSH_BRANCH_BREAK : MRSH_BRANCH_CONTINUE;
+		strcmp(argv[0], "break") == 0 ? LSH_BRANCH_BREAK : LSH_BRANCH_CONTINUE;
 	return TASK_STATUS_INTERRUPTED;
 }

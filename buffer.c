@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-char *mrsh_buffer_reserve(struct mrsh_buffer *buf, size_t size) {
+char *lsh_buffer_reserve(struct lsh_buffer *buf, size_t size) {
 	size_t new_len = buf->len + size;
 	if (new_len > buf->cap) {
 		size_t new_cap = 2 * buf->cap;
@@ -24,8 +24,8 @@ char *mrsh_buffer_reserve(struct mrsh_buffer *buf, size_t size) {
 	return &buf->data[buf->len];
 }
 
-char *mrsh_buffer_add(struct mrsh_buffer *buf, size_t size) {
-	char *data = mrsh_buffer_reserve(buf, size);
+char *lsh_buffer_add(struct lsh_buffer *buf, size_t size) {
+	char *data = lsh_buffer_reserve(buf, size);
 	if (data == NULL) {
 		return NULL;
 	}
@@ -34,8 +34,8 @@ char *mrsh_buffer_add(struct mrsh_buffer *buf, size_t size) {
 	return data;
 }
 
-bool mrsh_buffer_append(struct mrsh_buffer *buf, const char *data, size_t size) {
-	char *dst = mrsh_buffer_add(buf, size);
+bool lsh_buffer_append(struct lsh_buffer *buf, const char *data, size_t size) {
+	char *dst = lsh_buffer_add(buf, size);
 	if (dst == NULL) {
 		return false;
 	}
@@ -44,8 +44,8 @@ bool mrsh_buffer_append(struct mrsh_buffer *buf, const char *data, size_t size) 
 	return true;
 }
 
-bool mrsh_buffer_append_char(struct mrsh_buffer *buf, char c) {
-	char *dst = mrsh_buffer_add(buf, sizeof(char));
+bool lsh_buffer_append_char(struct lsh_buffer *buf, char c) {
+	char *dst = lsh_buffer_add(buf, sizeof(char));
 	if (dst == NULL) {
 		return false;
 	}
@@ -54,14 +54,14 @@ bool mrsh_buffer_append_char(struct mrsh_buffer *buf, char c) {
 	return true;
 }
 
-char *mrsh_buffer_steal(struct mrsh_buffer *buf) {
+char *lsh_buffer_steal(struct lsh_buffer *buf) {
 	char *data = buf->data;
 	buf->data = NULL;
 	buf->cap = buf->len = 0;
 	return data;
 }
 
-void mrsh_buffer_finish(struct mrsh_buffer *buf) {
+void lsh_buffer_finish(struct lsh_buffer *buf) {
 	free(buf->data);
 	buf->data = NULL;
 	buf->cap = buf->len = 0;

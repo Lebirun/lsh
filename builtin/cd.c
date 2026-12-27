@@ -8,7 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "builtin.h"
-#include "mrsh_getopt.h"
+#include "lsh_getopt.h"
 #include "shell/path.h"
 
 static const char cd_usage[] = "usage: cd [-L|-P] [-|directory]\n";
@@ -28,8 +28,8 @@ static bool should_use_cdpath(const char *path) {
 	return path[0] != '/';
 }
 
-static int cd(struct mrsh_state *state, const char *path) {
-	const char *oldPWD = mrsh_env_get(state, "PWD", NULL);
+static int cd(struct lsh_state *state, const char *path) {
+	const char *oldPWD = lsh_env_get(state, "PWD", NULL);
 	if (chdir(path) != 0) {
 		
 		fprintf(stderr, "cd: %s\n", strerror(errno));
@@ -40,8 +40,8 @@ static int cd(struct mrsh_state *state, const char *path) {
 		perror("current_working_dir failed");
 		return 1;
 	}
-	mrsh_env_set(state, "OLDPWD", oldPWD, MRSH_VAR_ATTRIB_NONE);
-	mrsh_env_set(state, "PWD", cwd, MRSH_VAR_ATTRIB_EXPORT);
+	lsh_env_set(state, "OLDPWD", oldPWD, LSH_VAR_ATTRIB_NONE);
+	lsh_env_set(state, "PWD", cwd, LSH_VAR_ATTRIB_EXPORT);
 	free(cwd);
 	return 0;
 }
@@ -54,10 +54,10 @@ static int isdir(char *path) {
 	return S_ISDIR(s.st_mode);
 }
 
-int builtin_cd(struct mrsh_state *state, int argc, char *argv[]) {
-	_mrsh_optind = 0;
+int builtin_cd(struct lsh_state *state, int argc, char *argv[]) {
+	_lsh_optind = 0;
 	int opt;
-	while ((opt = _mrsh_getopt(argc, argv, ":LP")) != -1) {
+	while ((opt = _lsh_getopt(argc, argv, ":LP")) != -1) {
 		switch (opt) {
 		case 'L':
 		case 'P':
@@ -65,14 +65,14 @@ int builtin_cd(struct mrsh_state *state, int argc, char *argv[]) {
 			fprintf(stderr, "cd: `-L` and `-P` not yet implemented\n");
 			return 1;
 		default:
-			fprintf(stderr, "cd: unknown option -- %c\n", _mrsh_optopt);
+			fprintf(stderr, "cd: unknown option -- %c\n", _lsh_optopt);
 			fprintf(stderr, cd_usage);
 			return 1;
 		}
 	}
 
-	if (_mrsh_optind == argc) {
-		const char *home = mrsh_env_get(state, "HOME", NULL);
+	if (_lsh_optind == argc) {
+		const char *home = lsh_env_get(state, "HOME", NULL);
 		if (home && home[0] != '\0') {
 			return cd(state, home);
 		}
@@ -81,12 +81,12 @@ int builtin_cd(struct mrsh_state *state, int argc, char *argv[]) {
 		return 1;
 	}
 
-	char *curpath = argv[_mrsh_optind];
+	char *curpath = argv[_lsh_optind];
 	
 	if (strcmp(curpath, "-") == 0) {
 		
-		const char *oldpwd = mrsh_env_get(state, "OLDPWD", NULL);
-		const char *pwd = mrsh_env_get(state, "PWD", NULL);
+		const char *oldpwd = lsh_env_get(state, "OLDPWD", NULL);
+		const char *pwd = lsh_env_get(state, "PWD", NULL);
 		if (!pwd) {
 			fprintf(stderr, "cd: PWD is not set\n");
 			return 1;
@@ -101,14 +101,14 @@ int builtin_cd(struct mrsh_state *state, int argc, char *argv[]) {
 		}
 		char *_pwd = strdup(pwd);
 		puts(oldpwd);
-		mrsh_env_set(state, "PWD", oldpwd, MRSH_VAR_ATTRIB_EXPORT);
-		mrsh_env_set(state, "OLDPWD", _pwd, MRSH_VAR_ATTRIB_NONE);
+		lsh_env_set(state, "PWD", oldpwd, LSH_VAR_ATTRIB_EXPORT);
+		lsh_env_set(state, "OLDPWD", _pwd, LSH_VAR_ATTRIB_NONE);
 		free(_pwd);
 		return 0;
 	}
 	
 	if (should_use_cdpath(curpath)) {
-		const char *_cdpath = mrsh_env_get(state, "CDPATH", NULL);
+		const char *_cdpath = lsh_env_get(state, "CDPATH", NULL);
 		char *cdpath = NULL;
 		if (_cdpath) {
 			cdpath = strdup(_cdpath);

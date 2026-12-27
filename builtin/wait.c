@@ -14,8 +14,8 @@ struct wait_handle {
 	int status;
 };
 
-int builtin_wait(struct mrsh_state *state, int argc, char *argv[]) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
+int builtin_wait(struct lsh_state *state, int argc, char *argv[]) {
+	struct lsh_state_priv *priv = state_get_priv(state);
 
 	int npids = argc - 1;
 	if (npids == 0) {
@@ -31,7 +31,7 @@ int builtin_wait(struct mrsh_state *state, int argc, char *argv[]) {
 		
 		int _npids = 0;
 		for (size_t j = 0; j < priv->processes.len; ++j) {
-			struct mrsh_process *process = priv->processes.data[j];
+			struct lsh_process *process = priv->processes.data[j];
 			if (process->terminated) {
 				continue;
 			}
@@ -43,7 +43,7 @@ int builtin_wait(struct mrsh_state *state, int argc, char *argv[]) {
 	} else {
 		for (int i = 1; i < argc; ++i) {
 			if (argv[i][0] == '%') {
-				struct mrsh_job *job = job_by_id(state, argv[i], true);
+				struct lsh_job *job = job_by_id(state, argv[i], true);
 				if (!job) {
 					goto failure;
 				}
@@ -65,7 +65,7 @@ int builtin_wait(struct mrsh_state *state, int argc, char *argv[]) {
 				
 				bool found = false;
 				for (size_t j = 0; j < priv->processes.len; ++j) {
-					struct mrsh_process *process = priv->processes.data[j];
+					struct lsh_process *process = priv->processes.data[j];
 					if (process->pid == pid) {
 						if (process->terminated) {
 							pids[i - 1].status = process->stat;

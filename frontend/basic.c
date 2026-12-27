@@ -14,7 +14,7 @@
 
 #define BASIC_HISTORY_COUNT 32
 
-static struct mrsh_array basic_history
+static struct lsh_array basic_history
 	__attribute__((section(".bss.hot.user")));
 static size_t basic_history_start
 	__attribute__((section(".bss.hot.user")));
@@ -34,7 +34,7 @@ static void basic_puts(const char *text) {
 	basic_write(text, strlen(text));
 }
 
-static const char *basic_line(const struct mrsh_buffer *buffer,
+static const char *basic_line(const struct lsh_buffer *buffer,
 		size_t initial_len) {
 	if (buffer->data == NULL) return "";
 	return buffer->data + initial_len;
@@ -77,7 +77,7 @@ static void basic_add_history(const char *line, size_t length) {
 		free(basic_history.data[basic_history_start]);
 		basic_history.data[basic_history_start] = entry;
 		basic_history_start = (basic_history_start + 1) % BASIC_HISTORY_COUNT;
-	} else if (mrsh_array_add(&basic_history, entry) < 0) {
+	} else if (lsh_array_add(&basic_history, entry) < 0) {
 		free(entry);
 	}
 }
@@ -117,7 +117,7 @@ static int basic_read_escape(void) {
 	return 27;
 }
 
-static size_t basic_canonical_next(struct mrsh_buffer *buffer,
+static size_t basic_canonical_next(struct lsh_buffer *buffer,
 		const char *prompt) {
 	ssize_t n_read;
 	size_t initial_len;
@@ -128,7 +128,7 @@ static size_t basic_canonical_next(struct mrsh_buffer *buffer,
 	for (;;) {
 		n_read = read(STDIN_FILENO, &c, 1);
 		if (n_read < 0 && errno == EINTR) {
-			if (!mrsh_buffer_append_char(buffer, '\n')) return 0;
+			if (!lsh_buffer_append_char(buffer, '\n')) return 0;
 			return 1;
 		}
 		if (n_read < 0) {
@@ -139,13 +139,13 @@ static size_t basic_canonical_next(struct mrsh_buffer *buffer,
 			if (buffer->len == initial_len) return 0;
 			break;
 		}
-		if (!mrsh_buffer_append_char(buffer, c)) return 0;
+		if (!lsh_buffer_append_char(buffer, c)) return 0;
 		if (c == '\n') break;
 	}
 	return buffer->len - initial_len;
 }
 
-void interactive_init(struct mrsh_state *state) {
+void interactive_init(struct lsh_state *state) {
 	struct sigaction action;
 
 	(void)state;
@@ -155,7 +155,7 @@ void interactive_init(struct mrsh_state *state) {
 }
 
 size_t __attribute__((section(".text.hot.user"))) interactive_next(
-		struct mrsh_state *state, struct mrsh_buffer *buffer,
+		struct lsh_state *state, struct lsh_buffer *buffer,
 		const char *prompt) {
 	struct termios saved;
 	struct termios raw;
@@ -213,7 +213,7 @@ size_t __attribute__((section(".text.hot.user"))) interactive_next(
 				if (initial_len == 0 && length > 0)
 					basic_add_history(buffer->data, length);
 			}
-			if (mrsh_buffer_append_char(buffer, '\n'))
+			if (lsh_buffer_append_char(buffer, '\n'))
 				result = buffer->len - initial_len;
 			break;
 		}
@@ -236,7 +236,7 @@ size_t __attribute__((section(".text.hot.user"))) interactive_next(
 				position = basic_history.data[(basic_history_start + history_index)
 					% BASIC_HISTORY_COUNT];
 				length = strlen(position);
-				if (!mrsh_buffer_append(buffer, position, length)) break;
+				if (!lsh_buffer_append(buffer, position, length)) break;
 			}
 			cursor = length;
 			basic_redraw(prompt, basic_line(buffer, initial_len), length,
@@ -294,7 +294,7 @@ size_t __attribute__((section(".text.hot.user"))) interactive_next(
 			continue;
 		}
 		if (key < 32 || key >= 127) continue;
-		if (mrsh_buffer_reserve(buffer, 1) == NULL) break;
+		if (lsh_buffer_reserve(buffer, 1) == NULL) break;
 		position = buffer->data + initial_len;
 		tail = length - cursor;
 		memmove(position + cursor + 1, position + cursor, tail);

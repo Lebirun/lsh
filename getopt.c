@@ -1,37 +1,37 @@
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
 #include <stdio.h>
-#include "mrsh_getopt.h"
+#include "lsh_getopt.h"
 
-char *_mrsh_optarg = NULL;
-int _mrsh_optind = 1;
-int _mrsh_opterr = 1;
-int _mrsh_optopt = 0;
-int _mrsh_optpos = 1;
+char *_lsh_optarg = NULL;
+int _lsh_optind = 1;
+int _lsh_opterr = 1;
+int _lsh_optopt = 0;
+int _lsh_optpos = 1;
 
-int _mrsh_getopt(int argc, char *const argv[], const char *optstring) {
+int _lsh_getopt(int argc, char *const argv[], const char *optstring) {
 	assert(argv[argc] == NULL);
-	_mrsh_optarg = NULL;
+	_lsh_optarg = NULL;
 
-	if (_mrsh_optind == 0) {
-		_mrsh_optind = 1;
-		_mrsh_optpos = 1;
+	if (_lsh_optind == 0) {
+		_lsh_optind = 1;
+		_lsh_optpos = 1;
 	}
 
-	if (_mrsh_optind >= argc) {
+	if (_lsh_optind >= argc) {
 		return -1;
 	}
 
-	if (argv[_mrsh_optind][0] != '-') {
+	if (argv[_lsh_optind][0] != '-') {
 		return -1;
 	}
 
-	if (argv[_mrsh_optind][1] == '\0') {
+	if (argv[_lsh_optind][1] == '\0') {
 		return -1;
 	}
 
-	if (argv[_mrsh_optind][1] == '-') {
-		_mrsh_optind++;
+	if (argv[_lsh_optind][1] == '-') {
+		_lsh_optind++;
 		return -1;
 	}
 
@@ -40,44 +40,44 @@ int _mrsh_getopt(int argc, char *const argv[], const char *optstring) {
 		c++;
 	}
 
-	_mrsh_optopt = 0;
-	int opt = argv[_mrsh_optind][_mrsh_optpos];
+	_lsh_optopt = 0;
+	int opt = argv[_lsh_optind][_lsh_optpos];
 	for (; *c != '\0'; c++) {
 		if (*c != opt) {
 			continue;
 		}
 
 		if (c[1] != ':') {
-			if (argv[_mrsh_optind][_mrsh_optpos + 1] == '\0') {
-				_mrsh_optind++;
-				_mrsh_optpos = 1;
+			if (argv[_lsh_optind][_lsh_optpos + 1] == '\0') {
+				_lsh_optind++;
+				_lsh_optpos = 1;
 			} else {
-				_mrsh_optpos++;
+				_lsh_optpos++;
 			}
 			return opt;
 		}
 
-		if (argv[_mrsh_optind][_mrsh_optpos + 1] != '\0') {
-			_mrsh_optarg = &argv[_mrsh_optind][_mrsh_optpos + 1];
+		if (argv[_lsh_optind][_lsh_optpos + 1] != '\0') {
+			_lsh_optarg = &argv[_lsh_optind][_lsh_optpos + 1];
 		} else {
-			if (_mrsh_optind + 2 > argc) {
-				_mrsh_optopt = opt;
-				if (_mrsh_opterr != 0 && optstring[0] != ':') {
+			if (_lsh_optind + 2 > argc) {
+				_lsh_optopt = opt;
+				if (_lsh_opterr != 0 && optstring[0] != ':') {
 					fprintf(stderr, "%s: Option '%c' requires an argument.\n",
-						argv[0], _mrsh_optopt);
+						argv[0], _lsh_optopt);
 				}
 
 				return optstring[0] == ':' ? ':' : '?';
 			}
 
-			_mrsh_optarg = argv[++_mrsh_optind];
+			_lsh_optarg = argv[++_lsh_optind];
 		}
 
-		_mrsh_optind++;
+		_lsh_optind++;
 		return opt;
 	}
 
-	if (_mrsh_opterr != 0 && optstring[0] != ':') {
+	if (_lsh_opterr != 0 && optstring[0] != ':') {
 		fprintf(stderr, "%s: Option '%c' not found.\n", argv[0], opt);
 	}
 

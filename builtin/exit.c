@@ -7,7 +7,7 @@
 
 static const char exit_usage[] = "usage: exit [n]\n";
 
-int builtin_exit(struct mrsh_state *state, int argc, char *argv[]) {
+int builtin_exit(struct lsh_state *state, int argc, char *argv[]) {
 	if (argc > 2) {
 		fprintf(stderr, exit_usage);
 		return 1;
@@ -26,9 +26,9 @@ int builtin_exit(struct mrsh_state *state, int argc, char *argv[]) {
 		status = (int)status_long;
 	}
 
-	struct mrsh_call_frame_priv *frame_priv = call_frame_get_priv(state->frame);
+	struct lsh_call_frame_priv *frame_priv = call_frame_get_priv(state->frame);
 
 	state->exit = status;
-	frame_priv->branch_control = MRSH_BRANCH_EXIT;
+	frame_priv->branch_control = LSH_BRANCH_EXIT;
 	return TASK_STATUS_INTERRUPTED;
 }

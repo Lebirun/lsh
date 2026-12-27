@@ -4,11 +4,11 @@
 
 
 
-mrsh_limits=`ulimit`
+lsh_limits=`ulimit`
 
 
 
-[ "$mrsh_limits" = "unlimited" ]
+[ "$lsh_limits" = "unlimited" ]
 
 
 
@@ -40,11 +40,11 @@ ulimit -f 100
 
 
 
-mrsh_limits=`ulimit`
+lsh_limits=`ulimit`
 
 
 
-[ "$mrsh_limits" -eq 100 ]
+[ "$lsh_limits" -eq 100 ]
 
 
 

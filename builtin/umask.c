@@ -5,7 +5,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include "builtin.h"
-#include "mrsh_getopt.h"
+#include "lsh_getopt.h"
 
 static const char umask_usage[] = "usage: umask [-S] [mode]\n";
 
@@ -158,28 +158,28 @@ static void umask_print_symbolic(mode_t mask) {
 	printf("u=%s,g=%s,o=%s\n", user, group, other);
 }
 
-int builtin_umask(struct mrsh_state *state, int argc, char *argv[]) {
+int builtin_umask(struct lsh_state *state, int argc, char *argv[]) {
 	(void)state;
 	mode_t mode;
 	bool umask_symbolic = false;
 
-	_mrsh_optind = 0;
+	_lsh_optind = 0;
 	int opt;
 
-	while ((opt = _mrsh_getopt(argc, argv, ":S")) != -1) {
+	while ((opt = _lsh_getopt(argc, argv, ":S")) != -1) {
 		switch (opt) {
 		case 'S':
 			umask_symbolic = true;
 			break;
 
 		default:
-			fprintf(stderr, "Unknown option -- '%c'\n", _mrsh_optopt);
+			fprintf(stderr, "Unknown option -- '%c'\n", _lsh_optopt);
 			fprintf(stderr, umask_usage);
 			return 1;
 		}
 	}
 
-	if (_mrsh_optind == argc) {
+	if (_lsh_optind == argc) {
 		mode = umask_current_mask();
 
 		if (umask_symbolic) {
@@ -192,10 +192,10 @@ int builtin_umask(struct mrsh_state *state, int argc, char *argv[]) {
 	}
 
 	char *endptr;
-	mode = strtol(argv[_mrsh_optind], &endptr, 8);
+	mode = strtol(argv[_lsh_optind], &endptr, 8);
 
 	if (*endptr != '\0') {
-		if (!umask_mode(&mode, argv[_mrsh_optind])) {
+		if (!umask_mode(&mode, argv[_lsh_optind])) {
 			fprintf(stderr, umask_usage);
 			return 1;
 		}

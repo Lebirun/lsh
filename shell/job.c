@@ -13,8 +13,8 @@
 #include "shell/shell.h"
 #include "shell/task.h"
 
-bool mrsh_set_job_control(struct mrsh_state *state, bool enabled) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
+bool lsh_set_job_control(struct lsh_state *state, bool enabled) {
+	struct lsh_state_priv *priv = state_get_priv(state);
 
 	assert(priv->term_fd >= 0);
 
@@ -63,44 +63,44 @@ bool mrsh_set_job_control(struct mrsh_state *state, bool enabled) {
 	return true;
 }
 
-struct mrsh_job *job_create(struct mrsh_state *state,
-		const struct mrsh_node *node) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
-	struct mrsh_job *job;
+struct lsh_job *job_create(struct lsh_state *state,
+		const struct lsh_node *node) {
+	struct lsh_state_priv *priv = state_get_priv(state);
+	struct lsh_job *job;
 
 	int id = 1;
 	for (size_t i = 0; i < priv->jobs.len; ++i) {
-		struct mrsh_job *job = priv->jobs.data[i];
+		struct lsh_job *job = priv->jobs.data[i];
 		if (id < job->job_id + 1) {
 			id = job->job_id + 1;
 		}
 	}
 
-	job = calloc(1, sizeof(struct mrsh_job));
+	job = calloc(1, sizeof(struct lsh_job));
 	job->state = state;
 	if (node != NULL) {
-		job->node = mrsh_node_copy(node);
+		job->node = lsh_node_copy(node);
 	}
 	job->pgid = -1;
 	job->job_id = id;
 	job->last_status = TASK_STATUS_WAIT;
-	mrsh_array_add(&priv->jobs, job);
+	lsh_array_add(&priv->jobs, job);
 	return job;
 }
 
-void job_set_node(struct mrsh_job *job, const struct mrsh_node *node) {
+void job_set_node(struct lsh_job *job, const struct lsh_node *node) {
 	if (job == NULL || node == NULL || job->node != NULL) {
 		return;
 	}
-	job->node = mrsh_node_copy(node);
+	job->node = lsh_node_copy(node);
 }
 
-void job_destroy(struct mrsh_job *job) {
+void job_destroy(struct lsh_job *job) {
 	if (job == NULL) {
 		return;
 	}
 
-	struct mrsh_state_priv *priv = state_get_priv(job->state);
+	struct lsh_state_priv *priv = state_get_priv(job->state);
 
 	if (priv->foreground_job == job) {
 		job_set_foreground(job, false, false);
@@ -108,7 +108,7 @@ void job_destroy(struct mrsh_job *job) {
 
 	for (size_t i = 0; i < priv->jobs.len; ++i) {
 		if (priv->jobs.data[i] == job) {
-			mrsh_array_remove(&priv->jobs, i);
+			lsh_array_remove(&priv->jobs, i);
 			break;
 		}
 	}
@@ -116,14 +116,14 @@ void job_destroy(struct mrsh_job *job) {
 	for (size_t j = 0; j < job->processes.len; ++j) {
 		process_destroy(job->processes.data[j]);
 	}
-	mrsh_array_finish(&job->processes);
+	lsh_array_finish(&job->processes);
 	if (job->node != NULL) {
-		mrsh_node_destroy(job->node);
+		lsh_node_destroy(job->node);
 	}
 	free(job);
 }
 
-void job_add_process(struct mrsh_job *job, struct mrsh_process *proc) {
+void job_add_process(struct lsh_job *job, struct lsh_process *proc) {
 	if (job->pgid <= 0) {
 		job->pgid = proc->pid;
 	}
@@ -132,11 +132,11 @@ void job_add_process(struct mrsh_job *job, struct mrsh_process *proc) {
 		perror("setpgid");
 		return;
 	}
-	mrsh_array_add(&job->processes, proc);
+	lsh_array_add(&job->processes, proc);
 }
 
-static void job_queue_notification(struct mrsh_job *job) {
-	struct mrsh_state_priv *priv = state_get_priv(job->state);
+static void job_queue_notification(struct lsh_job *job) {
+	struct lsh_state_priv *priv = state_get_priv(job->state);
 
 	int status = job_poll(job);
 	if (status != job->last_status && job->pgid > 0 &&
@@ -146,9 +146,9 @@ static void job_queue_notification(struct mrsh_job *job) {
 	job->last_status = status;
 }
 
-bool job_set_foreground(struct mrsh_job *job, bool foreground, bool cont) {
-	struct mrsh_state *state = job->state;
-	struct mrsh_state_priv *priv = state_get_priv(state);
+bool job_set_foreground(struct lsh_job *job, bool foreground, bool cont) {
+	struct lsh_state *state = job->state;
+	struct lsh_state_priv *priv = state_get_priv(state);
 
 	assert(job->pgid > 0);
 
@@ -190,7 +190,7 @@ bool job_set_foreground(struct mrsh_job *job, bool foreground, bool cont) {
 		}
 
 		for (size_t j = 0; j < job->processes.len; ++j) {
-			struct mrsh_process *proc = job->processes.data[j];
+			struct lsh_process *proc = job->processes.data[j];
 			proc->stopped = false;
 		}
 	}
@@ -200,11 +200,11 @@ bool job_set_foreground(struct mrsh_job *job, bool foreground, bool cont) {
 	return true;
 }
 
-int job_poll(struct mrsh_job *job) {
+int job_poll(struct lsh_job *job) {
 	int proc_status = 0;
 	bool stopped = false;
 	for (size_t j = 0; j < job->processes.len; ++j) {
-		struct mrsh_process *proc = job->processes.data[j];
+		struct lsh_process *proc = job->processes.data[j];
 		proc_status = process_poll(proc);
 		if (proc_status == TASK_STATUS_WAIT) {
 			return TASK_STATUS_WAIT;
@@ -221,10 +221,10 @@ int job_poll(struct mrsh_job *job) {
 	return proc_status;
 }
 
-static void update_job(struct mrsh_state *state, pid_t pid, int stat);
+static void update_job(struct lsh_state *state, pid_t pid, int stat);
 
-static bool _job_wait(struct mrsh_state *state, pid_t pid, int options) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
+static bool _job_wait(struct lsh_state *state, pid_t pid, int options) {
+	struct lsh_state_priv *priv = state_get_priv(state);
 
 	assert(pid > 0 && pid != getpid());
 
@@ -257,9 +257,9 @@ static bool _job_wait(struct mrsh_state *state, pid_t pid, int options) {
 	}
 }
 
-static struct mrsh_process *job_get_running_process(struct mrsh_job *job) {
+static struct lsh_process *job_get_running_process(struct lsh_job *job) {
 	for (size_t j = 0; j < job->processes.len; ++j) {
-		struct mrsh_process *proc = job->processes.data[j];
+		struct lsh_process *proc = job->processes.data[j];
 		if (process_poll(proc) == TASK_STATUS_WAIT) {
 			return proc;
 		}
@@ -267,14 +267,14 @@ static struct mrsh_process *job_get_running_process(struct mrsh_job *job) {
 	return NULL;
 }
 
-int job_wait(struct mrsh_job *job) {
+int job_wait(struct lsh_job *job) {
 	while (true) {
 		int status = job_poll(job);
 		if (status != TASK_STATUS_WAIT) {
 			return status;
 		}
 
-		struct mrsh_process *wait_proc = job_get_running_process(job);
+		struct lsh_process *wait_proc = job_get_running_process(job);
 		assert(wait_proc != NULL);
 		if (!_job_wait(job->state, wait_proc->pid, 0)) {
 			return TASK_STATUS_ERROR;
@@ -282,7 +282,7 @@ int job_wait(struct mrsh_job *job) {
 	}
 }
 
-int job_wait_process(struct mrsh_process *proc) {
+int job_wait_process(struct lsh_process *proc) {
 	while (true) {
 		int status = process_poll(proc);
 		if (status != TASK_STATUS_WAIT) {
@@ -295,12 +295,12 @@ int job_wait_process(struct mrsh_process *proc) {
 	}
 }
 
-bool refresh_jobs_status(struct mrsh_state *state) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
+bool refresh_jobs_status(struct lsh_state *state) {
+	struct lsh_state_priv *priv = state_get_priv(state);
 
 	for (size_t i = 0; i < priv->jobs.len; ++i) {
-		struct mrsh_job *job = priv->jobs.data[i];
-		struct mrsh_process *proc = job_get_running_process(job);
+		struct lsh_job *job = priv->jobs.data[i];
+		struct lsh_process *proc = job_get_running_process(job);
 		if (proc == NULL) {
 			continue;
 		}
@@ -312,12 +312,12 @@ bool refresh_jobs_status(struct mrsh_state *state) {
 	return true;
 }
 
-bool init_job_child_process(struct mrsh_state *state) {
-	return mrsh_set_job_control(state, false);
+bool init_job_child_process(struct lsh_state *state) {
+	return lsh_set_job_control(state, false);
 }
 
-static void update_job(struct mrsh_state *state, pid_t pid, int stat) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
+static void update_job(struct lsh_state *state, pid_t pid, int stat) {
+	struct lsh_state_priv *priv = state_get_priv(state);
 
 	update_process(state, pid, stat);
 
@@ -329,7 +329,7 @@ static void update_job(struct mrsh_state *state, pid_t pid, int stat) {
 	
 	
 	for (size_t i = 0; i < priv->jobs.len; ++i) {
-		struct mrsh_job *job = priv->jobs.data[i];
+		struct lsh_job *job = priv->jobs.data[i];
 
 		int status = job_poll(job);
 		if (status >= 0) {
@@ -342,9 +342,9 @@ static void update_job(struct mrsh_state *state, pid_t pid, int stat) {
 }
 
 
-struct mrsh_job *job_by_id(struct mrsh_state *state,
+struct lsh_job *job_by_id(struct lsh_state *state,
 		const char *id, bool interactive) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
+	struct lsh_state_priv *priv = state_get_priv(state);
 
 	if (id[0] != '%' || id[1] == '\0') {
 		if (interactive) {
@@ -359,13 +359,13 @@ struct mrsh_job *job_by_id(struct mrsh_state *state,
 		case '+':
 			
 			for (ssize_t i = priv->jobs.len - 1; i >= 0; --i) {
-				struct mrsh_job *job = priv->jobs.data[i];
+				struct lsh_job *job = priv->jobs.data[i];
 				if (job_poll(job) == TASK_STATUS_STOPPED) {
 					return job;
 				}
 			}
 			for (ssize_t i = priv->jobs.len - 1; i >= 0; --i) {
-				struct mrsh_job *job = priv->jobs.data[i];
+				struct lsh_job *job = priv->jobs.data[i];
 				if (job_poll(job) == TASK_STATUS_WAIT) {
 					return job;
 				}
@@ -377,7 +377,7 @@ struct mrsh_job *job_by_id(struct mrsh_state *state,
 		case '-':
 			
 			for (ssize_t i = priv->jobs.len - 1, n = 0; i >= 0; --i) {
-				struct mrsh_job *job = priv->jobs.data[i];
+				struct lsh_job *job = priv->jobs.data[i];
 				if (job_poll(job) == TASK_STATUS_STOPPED) {
 					if (++n == 2) {
 						return job;
@@ -386,7 +386,7 @@ struct mrsh_job *job_by_id(struct mrsh_state *state,
 			}
 			bool first = true;
 			for (ssize_t i = priv->jobs.len - 1; i >= 0; --i) {
-				struct mrsh_job *job = priv->jobs.data[i];
+				struct lsh_job *job = priv->jobs.data[i];
 				if (job_poll(job) == TASK_STATUS_WAIT) {
 					if (first) {
 						first = false;
@@ -412,7 +412,7 @@ struct mrsh_job *job_by_id(struct mrsh_state *state,
 			return NULL;
 		}
 		for (size_t i = 0; i < priv->jobs.len; ++i) {
-			struct mrsh_job *job = priv->jobs.data[i];
+			struct lsh_job *job = priv->jobs.data[i];
 			if (job->job_id == n) {
 				return job;
 			}
@@ -424,8 +424,8 @@ struct mrsh_job *job_by_id(struct mrsh_state *state,
 	}
 
 	for (size_t i = 0; i < priv->jobs.len; i++) {
-		struct mrsh_job *job = priv->jobs.data[i];
-		char *cmd = mrsh_node_format(job->node);
+		struct lsh_job *job = priv->jobs.data[i];
+		char *cmd = lsh_node_format(job->node);
 		bool match = false;
 		switch (id[1]) {
 		case '?':
@@ -447,7 +447,7 @@ struct mrsh_job *job_by_id(struct mrsh_state *state,
 	return NULL;
 }
 
-const char *job_state_str(struct mrsh_job *job, bool r) {
+const char *job_state_str(struct lsh_job *job, bool r) {
 	int status = job_poll(job);
 	switch (status) {
 	case TASK_STATUS_WAIT:
@@ -456,7 +456,7 @@ const char *job_state_str(struct mrsh_job *job, bool r) {
 		return "Error";
 	case TASK_STATUS_STOPPED:
 		if (job->processes.len > 0) {
-			struct mrsh_process *proc = job->processes.data[0];
+			struct lsh_process *proc = job->processes.data[0];
 			switch (proc->signal) {
 			case SIGSTOP:
 				return r ? "Stopped (SIGSTOP)" : "Suspended (SIGSTOP)";
@@ -469,7 +469,7 @@ const char *job_state_str(struct mrsh_job *job, bool r) {
 		return r ? "Stopped" : "Suspended";
 	default:
 		if (job->processes.len > 0) {
-			struct mrsh_process *proc = job->processes.data[0];
+			struct lsh_process *proc = job->processes.data[0];
 			if (proc->stat != 0) {
 				static char stat[128];
 				snprintf(stat, sizeof(stat), "Done(%d)", proc->stat);
@@ -481,12 +481,12 @@ const char *job_state_str(struct mrsh_job *job, bool r) {
 	}
 }
 
-void broadcast_sighup_to_jobs(struct mrsh_state *state) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
+void broadcast_sighup_to_jobs(struct lsh_state *state) {
+	struct lsh_state_priv *priv = state_get_priv(state);
 	assert(priv->job_control);
 
 	for (size_t i = 0; i < priv->jobs.len; ++i) {
-		struct mrsh_job *job = priv->jobs.data[i];
+		struct lsh_job *job = priv->jobs.data[i];
 		if (job_poll(job) >= 0) {
 			continue;
 		}

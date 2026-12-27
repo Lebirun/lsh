@@ -13,17 +13,17 @@
 
 #define TASK_STATUS_INTERRUPTED -4
 
-struct mrsh_context;
+struct lsh_context;
 
 
-int run_word(struct mrsh_context *ctx, struct mrsh_word **word_ptr);
+int run_word(struct lsh_context *ctx, struct lsh_word **word_ptr);
 
-int expand_word(struct mrsh_context *ctx, const struct mrsh_word *word,
-	struct mrsh_array *fields);
-int run_simple_command(struct mrsh_context *ctx, struct mrsh_simple_command *sc);
-int run_command(struct mrsh_context *ctx, struct mrsh_command *cmd);
-int run_and_or_list(struct mrsh_context *ctx, struct mrsh_and_or_list *and_or_list);
-int run_pipeline(struct mrsh_context *ctx, struct mrsh_pipeline *pipeline);
-int run_command_list_array(struct mrsh_context *ctx, struct mrsh_array *array);
+int expand_word(struct lsh_context *ctx, const struct lsh_word *word,
+	struct lsh_array *fields);
+int run_simple_command(struct lsh_context *ctx, struct lsh_simple_command *sc);
+int run_command(struct lsh_context *ctx, struct lsh_command *cmd);
+int run_and_or_list(struct lsh_context *ctx, struct lsh_and_or_list *and_or_list);
+int run_pipeline(struct lsh_context *ctx, struct lsh_pipeline *pipeline);
+int run_command_list_array(struct lsh_context *ctx, struct lsh_array *array);
 
 #endif

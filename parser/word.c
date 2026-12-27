@@ -11,13 +11,13 @@
 #include "ast.h"
 #include "parser.h"
 
-static struct mrsh_word *single_quotes(struct mrsh_parser *parser) {
-	struct mrsh_position begin = parser->pos;
+static struct lsh_word *single_quotes(struct lsh_parser *parser) {
+	struct lsh_position begin = parser->pos;
 
 	char c = parser_read_char(parser);
 	assert(c == '\'');
 
-	struct mrsh_buffer buf = {0};
+	struct lsh_buffer buf = {0};
 
 	while (true) {
 		char c = parser_peek_char(parser);
@@ -36,18 +36,18 @@ static struct mrsh_word *single_quotes(struct mrsh_parser *parser) {
 			parser_read_char(parser);
 		}
 
-		mrsh_buffer_append_char(&buf, c);
+		lsh_buffer_append_char(&buf, c);
 	}
 
-	mrsh_buffer_append_char(&buf, '\0');
-	char *data = mrsh_buffer_steal(&buf);
-	struct mrsh_word_string *ws = mrsh_word_string_create(data, true);
+	lsh_buffer_append_char(&buf, '\0');
+	char *data = lsh_buffer_steal(&buf);
+	struct lsh_word_string *ws = lsh_word_string_create(data, true);
 	ws->range.begin = begin;
 	ws->range.end = parser->pos;
 	return &ws->word;
 }
 
-size_t peek_name(struct mrsh_parser *parser, bool in_braces) {
+size_t peek_name(struct lsh_parser *parser, bool in_braces) {
 	size_t i = 0;
 	unsigned char c;
 
@@ -70,7 +70,7 @@ size_t peek_name(struct mrsh_parser *parser, bool in_braces) {
 	return i;
 }
 
-size_t peek_word(struct mrsh_parser *parser, char end) {
+size_t peek_word(struct lsh_parser *parser, char end) {
 	size_t i = 0;
 	unsigned char c;
 
@@ -103,9 +103,9 @@ size_t peek_word(struct mrsh_parser *parser, char end) {
 	return 0;
 }
 
-bool token(struct mrsh_parser *parser, const char *str,
-		struct mrsh_range *range) {
-	struct mrsh_position begin;
+bool token(struct lsh_parser *parser, const char *str,
+		struct lsh_range *range) {
+	struct lsh_position begin;
 	size_t len;
 	size_t word_len;
 
@@ -142,8 +142,8 @@ bool token(struct mrsh_parser *parser, const char *str,
 	return true;
 }
 
-bool expect_token(struct mrsh_parser *parser, const char *str,
-		struct mrsh_range *range) {
+bool expect_token(struct lsh_parser *parser, const char *str,
+		struct lsh_range *range) {
 	if (token(parser, str, range)) {
 		return true;
 	}
@@ -153,13 +153,13 @@ bool expect_token(struct mrsh_parser *parser, const char *str,
 	return false;
 }
 
-char *read_token(struct mrsh_parser *parser, size_t len,
-		struct mrsh_range *range) {
+char *read_token(struct lsh_parser *parser, size_t len,
+		struct lsh_range *range) {
 	if (!symbol(parser, TOKEN)) {
 		return NULL;
 	}
 
-	struct mrsh_position begin = parser->pos;
+	struct lsh_position begin = parser->pos;
 
 	char *tok = malloc(len + 1);
 	parser_read(parser, tok, len);
@@ -174,71 +174,71 @@ char *read_token(struct mrsh_parser *parser, size_t len,
 	return tok;
 }
 
-static struct mrsh_word *word_list(struct mrsh_parser *parser, char end,
+static struct lsh_word *word_list(struct lsh_parser *parser, char end,
 		word_func f) {
-	struct mrsh_array children = {0};
+	struct lsh_array children = {0};
 
 	while (true) {
 		if (parser_peek_char(parser) == end) {
 			break;
 		}
 
-		struct mrsh_word *child = f(parser, end);
+		struct lsh_word *child = f(parser, end);
 		if (child == NULL) {
 			break;
 		}
-		mrsh_array_add(&children, child);
+		lsh_array_add(&children, child);
 
-		struct mrsh_position begin = parser->pos;
-		struct mrsh_buffer buf = {0};
+		struct lsh_position begin = parser->pos;
+		struct lsh_buffer buf = {0};
 		while (true) {
 			char c = parser_peek_char(parser);
 			if (!isblank(c)) {
 				break;
 			}
-			mrsh_buffer_append_char(&buf, parser_read_char(parser));
+			lsh_buffer_append_char(&buf, parser_read_char(parser));
 		}
 		if (buf.len == 0) {
 			break; 
 		}
-		mrsh_buffer_append_char(&buf, '\0');
-		struct mrsh_word_string *ws =
-			mrsh_word_string_create(mrsh_buffer_steal(&buf), false);
+		lsh_buffer_append_char(&buf, '\0');
+		struct lsh_word_string *ws =
+			lsh_word_string_create(lsh_buffer_steal(&buf), false);
 		ws->range.begin = begin;
 		ws->range.end = parser->pos;
-		mrsh_array_add(&children, &ws->word);
-		mrsh_buffer_finish(&buf);
+		lsh_array_add(&children, &ws->word);
+		lsh_buffer_finish(&buf);
 	}
 
 	if (children.len == 0) {
 		return NULL;
 	} else if (children.len == 1) {
-		struct mrsh_word *child = children.data[0];
-		mrsh_array_finish(&children);
+		struct lsh_word *child = children.data[0];
+		lsh_array_finish(&children);
 		return child;
 	} else {
-		struct mrsh_word_list *wl = mrsh_word_list_create(&children, false);
+		struct lsh_word_list *wl = lsh_word_list_create(&children, false);
 		return &wl->word;
 	}
 }
 
-static enum mrsh_word_parameter_op char_to_parameter_op_val(char c) {
+static enum lsh_word_parameter_op char_to_parameter_op_val(char c) {
 	switch (c) {
 	case '-':
-		return MRSH_PARAM_MINUS;
+		return LSH_PARAM_MINUS;
 	case '=':
-		return MRSH_PARAM_EQUAL;
+		return LSH_PARAM_EQUAL;
 	case '?':
-		return MRSH_PARAM_QMARK;
+		return LSH_PARAM_QMARK;
 	case '+':
-		return MRSH_PARAM_PLUS;
+		return LSH_PARAM_PLUS;
 	default:
-		return MRSH_PARAM_NONE;
+		return LSH_PARAM_NONE;
 	}
 }
 
-static bool expect_parameter_op(struct mrsh_parser *parser,
-		enum mrsh_word_parameter_op *op, bool *colon) {
+static bool expect_parameter_op(struct lsh_parser *parser,
+		enum lsh_word_parameter_op *op, bool *colon) {
 	char c = parser_read_char(parser);
 
 	*colon = c == ':';
@@ -247,7 +247,7 @@ static bool expect_parameter_op(struct mrsh_parser *parser,
 	}
 
 	*op = char_to_parameter_op_val(c);
-	if (*op != MRSH_PARAM_NONE) {
+	if (*op != LSH_PARAM_NONE) {
 		return true;
 	}
 
@@ -262,10 +262,10 @@ static bool expect_parameter_op(struct mrsh_parser *parser,
 	bool is_double = c == c_next;
 	switch (c) {
 	case '%':
-		*op = is_double ? MRSH_PARAM_DPERCENT : MRSH_PARAM_PERCENT;
+		*op = is_double ? LSH_PARAM_DPERCENT : LSH_PARAM_PERCENT;
 		break;
 	case '#':
-		*op = is_double ? MRSH_PARAM_DHASH : MRSH_PARAM_HASH;
+		*op = is_double ? LSH_PARAM_DHASH : LSH_PARAM_HASH;
 		break;
 	default:
 		parser_set_error(parser, "expected a parameter operation");
@@ -278,20 +278,20 @@ static bool expect_parameter_op(struct mrsh_parser *parser,
 	return true;
 }
 
-static struct mrsh_word_parameter *expect_parameter_expression(
-		struct mrsh_parser *parser) {
-	struct mrsh_position lbrace_pos = parser->pos;
+static struct lsh_word_parameter *expect_parameter_expression(
+		struct lsh_parser *parser) {
+	struct lsh_position lbrace_pos = parser->pos;
 
 	char c = parser_read_char(parser);
 	assert(c == '{');
 
-	enum mrsh_word_parameter_op op = MRSH_PARAM_NONE;
-	struct mrsh_range op_range = {0};
+	enum lsh_word_parameter_op op = LSH_PARAM_NONE;
+	struct lsh_range op_range = {0};
 	if (parser_peek_char(parser) == '#') {
 		op_range.begin = parser->pos;
 		parser_read_char(parser);
 		op_range.end = parser->pos;
-		op = MRSH_PARAM_LEADING_HASH;
+		op = LSH_PARAM_LEADING_HASH;
 	}
 
 	size_t name_len = peek_name(parser, true);
@@ -300,15 +300,15 @@ static struct mrsh_word_parameter *expect_parameter_expression(
 		return NULL;
 	}
 
-	struct mrsh_range name_range;
+	struct lsh_range name_range;
 	char *name = read_token(parser, name_len, &name_range);
 	if (name == NULL) {
 		return NULL;
 	}
 
 	bool colon = false;
-	struct mrsh_word *arg = NULL;
-	if (op == MRSH_PARAM_NONE && parser_peek_char(parser) != '}') {
+	struct lsh_word *arg = NULL;
+	if (op == LSH_PARAM_NONE && parser_peek_char(parser) != '}') {
 		op_range.begin = parser->pos;
 		if (!expect_parameter_op(parser, &op, &colon)) {
 			return NULL;
@@ -317,14 +317,14 @@ static struct mrsh_word_parameter *expect_parameter_expression(
 		arg = word_list(parser, '}', word);
 	}
 
-	struct mrsh_position rbrace_pos = parser->pos;
+	struct lsh_position rbrace_pos = parser->pos;
 	if (parser_read_char(parser) != '}') {
 		parser_set_error(parser, "expected end of parameter");
 		return NULL;
 	}
 
-	struct mrsh_word_parameter *wp =
-		mrsh_word_parameter_create(name, op, colon, arg);
+	struct lsh_word_parameter *wp =
+		lsh_word_parameter_create(name, op, colon, arg);
 	wp->name_range = name_range;
 	wp->op_range = op_range;
 	wp->lbrace_pos = lbrace_pos;
@@ -332,8 +332,8 @@ static struct mrsh_word_parameter *expect_parameter_expression(
 	return wp;
 }
 
-static struct mrsh_word_command *expect_word_command(
-		struct mrsh_parser *parser) {
+static struct lsh_word_command *expect_word_command(
+		struct lsh_parser *parser) {
 	char c = parser_read_char(parser);
 	assert(c == '(');
 	assert(symbol(parser, TOKEN));
@@ -341,13 +341,13 @@ static struct mrsh_word_command *expect_word_command(
 
 	
 	
-	mrsh_parser_alias_func alias = parser->alias;
+	lsh_parser_alias_func alias = parser->alias;
 	parser->alias = NULL;
 
-	struct mrsh_program *prog = mrsh_parse_program(parser);
+	struct lsh_program *prog = lsh_parse_program(parser);
 	parser->alias = alias;
-	if (mrsh_parser_error(parser, NULL) != NULL) {
-		mrsh_program_destroy(prog);
+	if (lsh_parser_error(parser, NULL) != NULL) {
+		lsh_program_destroy(prog);
 		return NULL;
 	} else if (prog == NULL) {
 		parser_set_error(parser, "expected a program");
@@ -355,48 +355,48 @@ static struct mrsh_word_command *expect_word_command(
 	}
 
 	if (!expect_token(parser, ")", NULL)) {
-		mrsh_program_destroy(prog);
+		lsh_program_destroy(prog);
 		return NULL;
 	}
 
-	return mrsh_word_command_create(prog, false);
+	return lsh_word_command_create(prog, false);
 }
 
-static struct mrsh_word_arithmetic *expect_word_arithmetic(
-		struct mrsh_parser *parser) {
+static struct lsh_word_arithmetic *expect_word_arithmetic(
+		struct lsh_parser *parser) {
 	char c = parser_read_char(parser);
 	assert(c == '(');
 	c = parser_read_char(parser);
 	assert(c == '(');
 
 	parser->arith_nested_parens = 0;
-	struct mrsh_word *body = word_list(parser, 0, arithmetic_word);
+	struct lsh_word *body = word_list(parser, 0, arithmetic_word);
 	if (body == NULL) {
-		if (!mrsh_parser_error(parser, NULL)) {
+		if (!lsh_parser_error(parser, NULL)) {
 			parser_set_error(parser, "expected an arithmetic expression");
 		}
 		return NULL;
 	}
 
 	if (!expect_token(parser, ")", NULL)) {
-		mrsh_word_destroy(body);
+		lsh_word_destroy(body);
 		return NULL;
 	}
 	if (!expect_token(parser, ")", NULL)) {
-		mrsh_word_destroy(body);
+		lsh_word_destroy(body);
 		return NULL;
 	}
 
-	return mrsh_word_arithmetic_create(body);
+	return lsh_word_arithmetic_create(body);
 }
 
 
-struct mrsh_word *expect_dollar(struct mrsh_parser *parser) {
-	struct mrsh_position dollar_pos = parser->pos;
+struct lsh_word *expect_dollar(struct lsh_parser *parser) {
+	struct lsh_position dollar_pos = parser->pos;
 	char c = parser_read_char(parser);
 	assert(c == '$');
 
-	struct mrsh_word_parameter *wp;
+	struct lsh_word_parameter *wp;
 	c = parser_peek_char(parser);
 	switch (c) {
 	case '{': 
@@ -412,14 +412,14 @@ struct mrsh_word *expect_dollar(struct mrsh_parser *parser) {
 		char next[2];
 		parser_peek(parser, next, sizeof(next));
 		if (next[1] == '(') {
-			struct mrsh_word_arithmetic *wa = expect_word_arithmetic(parser);
+			struct lsh_word_arithmetic *wa = expect_word_arithmetic(parser);
 			if (wa == NULL) {
 				return NULL;
 			}
 			
 			return &wa->word;
 		} else {
-			struct mrsh_word_command *wc = expect_word_command(parser);
+			struct lsh_word_command *wc = expect_word_command(parser);
 			if (wc == NULL) {
 				return NULL;
 			}
@@ -453,26 +453,26 @@ struct mrsh_word *expect_dollar(struct mrsh_parser *parser) {
 			}
 		}
 
-		struct mrsh_range name_range;
+		struct lsh_range name_range;
 		char *name = read_token(parser, name_len, &name_range);
 		if (name == NULL) {
 			return NULL;
 		}
 
-		wp = mrsh_word_parameter_create(name, MRSH_PARAM_NONE, false, NULL);
+		wp = lsh_word_parameter_create(name, LSH_PARAM_NONE, false, NULL);
 		wp->dollar_pos = dollar_pos;
 		wp->name_range = name_range;
 		return &wp->word;
 	}
 }
 
-struct mrsh_word *back_quotes(struct mrsh_parser *parser) {
-	struct mrsh_position begin = parser->pos;
+struct lsh_word *back_quotes(struct lsh_parser *parser) {
+	struct lsh_position begin = parser->pos;
 
-	struct mrsh_buffer buf = {0};
-	struct mrsh_parser *subparser = NULL;
-	struct mrsh_program *prog;
-	struct mrsh_word_command *wc;
+	struct lsh_buffer buf = {0};
+	struct lsh_parser *subparser = NULL;
+	struct lsh_program *prog;
+	struct lsh_word_command *wc;
 	const char *err_msg;
 	char c;
 	char next[2];
@@ -511,72 +511,72 @@ struct mrsh_word *back_quotes(struct mrsh_parser *parser) {
 			parser_read_char(parser);
 		}
 
-		if (!mrsh_buffer_append_char(&buf, c)) {
+		if (!lsh_buffer_append_char(&buf, c)) {
 			parser_set_error(parser, "failed to allocate back quotes");
 			goto error;
 		}
 	}
 
-	subparser = mrsh_parser_with_buffer(&buf);
+	subparser = lsh_parser_with_buffer(&buf);
 	if (subparser == NULL) {
 		parser_set_error(parser, "failed to allocate back quote parser");
 		goto error;
 	}
-	prog = mrsh_parse_program(subparser);
-	err_msg = mrsh_parser_error(subparser, NULL);
+	prog = lsh_parse_program(subparser);
+	err_msg = lsh_parser_error(subparser, NULL);
 	if (err_msg != NULL) {
 		
 		parser_set_error(parser, err_msg);
-		mrsh_program_destroy(prog);
+		lsh_program_destroy(prog);
 		goto error;
 	}
-	mrsh_parser_destroy(subparser);
+	lsh_parser_destroy(subparser);
 
-	mrsh_buffer_finish(&buf);
+	lsh_buffer_finish(&buf);
 
-	wc = mrsh_word_command_create(prog, true);
+	wc = lsh_word_command_create(prog, true);
 	wc->range.begin = begin;
 	wc->range.end = parser->pos;
 	return &wc->word;
 
 error:
-	mrsh_parser_destroy(subparser);
-	mrsh_buffer_finish(&buf);
+	lsh_parser_destroy(subparser);
+	lsh_buffer_finish(&buf);
 	return NULL;
 }
 
 
-static void push_buffer_word_string(struct mrsh_parser *parser,
-		struct mrsh_array *children, struct mrsh_buffer *buf,
-		struct mrsh_position *child_begin) {
+static void push_buffer_word_string(struct lsh_parser *parser,
+		struct lsh_array *children, struct lsh_buffer *buf,
+		struct lsh_position *child_begin) {
 	if (buf->len == 0) {
-		*child_begin = (struct mrsh_position){0};
+		*child_begin = (struct lsh_position){0};
 		return;
 	}
 
-	mrsh_buffer_append_char(buf, '\0');
+	lsh_buffer_append_char(buf, '\0');
 
-	char *data = mrsh_buffer_steal(buf);
-	struct mrsh_word_string *ws = mrsh_word_string_create(data, false);
+	char *data = lsh_buffer_steal(buf);
+	struct lsh_word_string *ws = lsh_word_string_create(data, false);
 	ws->range.begin = *child_begin;
 	ws->range.end = parser->pos;
-	mrsh_array_add(children, &ws->word);
+	lsh_array_add(children, &ws->word);
 
-	*child_begin = (struct mrsh_position){0};
+	*child_begin = (struct lsh_position){0};
 }
 
-static struct mrsh_word *double_quotes(struct mrsh_parser *parser) {
-	struct mrsh_position lquote_pos = parser->pos;
+static struct lsh_word *double_quotes(struct lsh_parser *parser) {
+	struct lsh_position lquote_pos = parser->pos;
 
 	char c = parser_read_char(parser);
 	assert(c == '"');
 
-	struct mrsh_array children = {0};
-	struct mrsh_buffer buf = {0};
-	struct mrsh_position child_begin = {0};
-	struct mrsh_position rquote_pos = {0};
+	struct lsh_array children = {0};
+	struct lsh_buffer buf = {0};
+	struct lsh_position child_begin = {0};
+	struct lsh_position rquote_pos = {0};
 	while (true) {
-		if (!mrsh_position_valid(&child_begin)) {
+		if (!lsh_position_valid(&child_begin)) {
 			child_begin = parser->pos;
 		}
 
@@ -594,21 +594,21 @@ static struct mrsh_word *double_quotes(struct mrsh_parser *parser) {
 
 		if (c == '$') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
-			struct mrsh_word *t = expect_dollar(parser);
+			struct lsh_word *t = expect_dollar(parser);
 			if (t == NULL) {
 				return NULL;
 			}
-			mrsh_array_add(&children, t);
+			lsh_array_add(&children, t);
 			continue;
 		}
 
 		if (c == '`') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
-			struct mrsh_word *t = back_quotes(parser);
+			struct lsh_word *t = back_quotes(parser);
 			if (t == NULL) {
 				return NULL;
 			}
-			mrsh_array_add(&children, t);
+			lsh_array_add(&children, t);
 			continue;
 		}
 
@@ -634,18 +634,18 @@ static struct mrsh_word *double_quotes(struct mrsh_parser *parser) {
 		}
 
 		parser_read_char(parser);
-		mrsh_buffer_append_char(&buf, c);
+		lsh_buffer_append_char(&buf, c);
 	}
 
-	mrsh_buffer_finish(&buf);
+	lsh_buffer_finish(&buf);
 
-	struct mrsh_word_list *wl = mrsh_word_list_create(&children, true);
+	struct lsh_word_list *wl = lsh_word_list_create(&children, true);
 	wl->lquote_pos = lquote_pos;
 	wl->rquote_pos = rquote_pos;
 	return &wl->word;
 }
 
-struct mrsh_word *word(struct mrsh_parser *parser, char end) {
+struct lsh_word *word(struct lsh_parser *parser, char end) {
 	if (!symbol(parser, TOKEN)) {
 		return NULL;
 	}
@@ -656,12 +656,12 @@ struct mrsh_word *word(struct mrsh_parser *parser, char end) {
 		return NULL;
 	}
 
-	struct mrsh_array children = {0};
-	struct mrsh_buffer buf = {0};
-	struct mrsh_position child_begin = {0};
+	struct lsh_array children = {0};
+	struct lsh_buffer buf = {0};
+	struct lsh_position child_begin = {0};
 
 	while (true) {
-		if (!mrsh_position_valid(&child_begin)) {
+		if (!lsh_position_valid(&child_begin)) {
 			child_begin = parser->pos;
 		}
 
@@ -672,41 +672,41 @@ struct mrsh_word *word(struct mrsh_parser *parser, char end) {
 
 		if (c == '$') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
-			struct mrsh_word *t = expect_dollar(parser);
+			struct lsh_word *t = expect_dollar(parser);
 			if (t == NULL) {
 				return NULL;
 			}
-			mrsh_array_add(&children, t);
+			lsh_array_add(&children, t);
 			continue;
 		}
 
 		if (c == '`') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
-			struct mrsh_word *t = back_quotes(parser);
+			struct lsh_word *t = back_quotes(parser);
 			if (t == NULL) {
 				return NULL;
 			}
-			mrsh_array_add(&children, t);
+			lsh_array_add(&children, t);
 			continue;
 		}
 
 		
 		if (c == '\'') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
-			struct mrsh_word *t = single_quotes(parser);
+			struct lsh_word *t = single_quotes(parser);
 			if (t == NULL) {
 				return NULL;
 			}
-			mrsh_array_add(&children, t);
+			lsh_array_add(&children, t);
 			continue;
 		}
 		if (c == '"') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
-			struct mrsh_word *t = double_quotes(parser);
+			struct lsh_word *t = double_quotes(parser);
 			if (t == NULL) {
 				return NULL;
 			}
-			mrsh_array_add(&children, t);
+			lsh_array_add(&children, t);
 			continue;
 		}
 
@@ -724,26 +724,26 @@ struct mrsh_word *word(struct mrsh_parser *parser, char end) {
 		}
 
 		parser_read_char(parser);
-		mrsh_buffer_append_char(&buf, c);
+		lsh_buffer_append_char(&buf, c);
 	}
 
 	push_buffer_word_string(parser, &children, &buf, &child_begin);
-	mrsh_buffer_finish(&buf);
+	lsh_buffer_finish(&buf);
 
 	consume_symbol(parser);
 
 	if (children.len == 1) {
-		struct mrsh_word *word = children.data[0];
-		mrsh_array_finish(&children); 
+		struct lsh_word *word = children.data[0];
+		lsh_array_finish(&children);
 		return word;
 	} else {
-		struct mrsh_word_list *wl = mrsh_word_list_create(&children, false);
+		struct lsh_word_list *wl = lsh_word_list_create(&children, false);
 		return &wl->word;
 	}
 }
 
 
-struct mrsh_word *arithmetic_word(struct mrsh_parser *parser, char end) {
+struct lsh_word *arithmetic_word(struct lsh_parser *parser, char end) {
 	(void)end;
 	char next[3] = {0};
 	char c = parser_peek_char(parser);
@@ -757,12 +757,12 @@ struct mrsh_word *arithmetic_word(struct mrsh_parser *parser, char end) {
 		}
 	}
 
-	struct mrsh_array children = {0};
-	struct mrsh_buffer buf = {0};
-	struct mrsh_position child_begin = {0};
+	struct lsh_array children = {0};
+	struct lsh_buffer buf = {0};
+	struct lsh_position child_begin = {0};
 
 	while (true) {
-		if (!mrsh_position_valid(&child_begin)) {
+		if (!lsh_position_valid(&child_begin)) {
 			child_begin = parser->pos;
 		}
 
@@ -776,41 +776,41 @@ struct mrsh_word *arithmetic_word(struct mrsh_parser *parser, char end) {
 
 		if (c == '$') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
-			struct mrsh_word *t = expect_dollar(parser);
+			struct lsh_word *t = expect_dollar(parser);
 			if (t == NULL) {
 				return NULL;
 			}
-			mrsh_array_add(&children, t);
+			lsh_array_add(&children, t);
 			continue;
 		}
 
 		if (c == '`') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
-			struct mrsh_word *t = back_quotes(parser);
+			struct lsh_word *t = back_quotes(parser);
 			if (t == NULL) {
 				return NULL;
 			}
-			mrsh_array_add(&children, t);
+			lsh_array_add(&children, t);
 			continue;
 		}
 
 		
 		if (c == '\'') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
-			struct mrsh_word *t = single_quotes(parser);
+			struct lsh_word *t = single_quotes(parser);
 			if (t == NULL) {
 				return NULL;
 			}
-			mrsh_array_add(&children, t);
+			lsh_array_add(&children, t);
 			continue;
 		}
 		if (c == '"') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
-			struct mrsh_word *t = double_quotes(parser);
+			struct lsh_word *t = double_quotes(parser);
 			if (t == NULL) {
 				return NULL;
 			}
-			mrsh_array_add(&children, t);
+			lsh_array_add(&children, t);
 			continue;
 		}
 
@@ -826,7 +826,7 @@ struct mrsh_word *arithmetic_word(struct mrsh_parser *parser, char end) {
 		}
 		if (!strcmp(next, "<<") || !strcmp(next, ">>")) {
 			parser_read_char(parser);
-			mrsh_buffer_append_char(&buf, c);
+			lsh_buffer_append_char(&buf, c);
 		}
 
 		if (c == '(') {
@@ -841,32 +841,32 @@ struct mrsh_word *arithmetic_word(struct mrsh_parser *parser, char end) {
 		}
 
 		parser_read_char(parser);
-		mrsh_buffer_append_char(&buf, c);
+		lsh_buffer_append_char(&buf, c);
 	}
 
 	push_buffer_word_string(parser, &children, &buf, &child_begin);
-	mrsh_buffer_finish(&buf);
+	lsh_buffer_finish(&buf);
 
 	consume_symbol(parser);
 
 	if (children.len == 1) {
-		struct mrsh_word *word = children.data[0];
-		mrsh_array_finish(&children); 
+		struct lsh_word *word = children.data[0];
+		lsh_array_finish(&children);
 		return word;
 	} else {
-		struct mrsh_word_list *wl = mrsh_word_list_create(&children, false);
+		struct lsh_word_list *wl = lsh_word_list_create(&children, false);
 		return &wl->word;
 	}
 }
 
 
-struct mrsh_word *parameter_expansion_word(struct mrsh_parser *parser) {
-	struct mrsh_array children = {0};
-	struct mrsh_buffer buf = {0};
-	struct mrsh_position child_begin = {0};
+struct lsh_word *parameter_expansion_word(struct lsh_parser *parser) {
+	struct lsh_array children = {0};
+	struct lsh_buffer buf = {0};
+	struct lsh_position child_begin = {0};
 
 	while (true) {
-		if (!mrsh_position_valid(&child_begin)) {
+		if (!lsh_position_valid(&child_begin)) {
 			child_begin = parser->pos;
 		}
 
@@ -877,21 +877,21 @@ struct mrsh_word *parameter_expansion_word(struct mrsh_parser *parser) {
 
 		if (c == '$') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
-			struct mrsh_word *t = expect_dollar(parser);
+			struct lsh_word *t = expect_dollar(parser);
 			if (t == NULL) {
 				return NULL;
 			}
-			mrsh_array_add(&children, t);
+			lsh_array_add(&children, t);
 			continue;
 		}
 
 		if (c == '`') {
 			push_buffer_word_string(parser, &children, &buf, &child_begin);
-			struct mrsh_word *t = back_quotes(parser);
+			struct lsh_word *t = back_quotes(parser);
 			if (t == NULL) {
 				return NULL;
 			}
-			mrsh_array_add(&children, t);
+			lsh_array_add(&children, t);
 			continue;
 		}
 
@@ -907,20 +907,20 @@ struct mrsh_word *parameter_expansion_word(struct mrsh_parser *parser) {
 		}
 
 		parser_read_char(parser);
-		mrsh_buffer_append_char(&buf, c);
+		lsh_buffer_append_char(&buf, c);
 	}
 
 	push_buffer_word_string(parser, &children, &buf, &child_begin);
-	mrsh_buffer_finish(&buf);
+	lsh_buffer_finish(&buf);
 
 	consume_symbol(parser);
 
 	if (children.len == 1) {
-		struct mrsh_word *word = children.data[0];
-		mrsh_array_finish(&children); 
+		struct lsh_word *word = children.data[0];
+		lsh_array_finish(&children);
 		return word;
 	} else {
-		struct mrsh_word_list *wl = mrsh_word_list_create(&children, false);
+		struct lsh_word_list *wl = lsh_word_list_create(&children, false);
 		return &wl->word;
 	}
 }

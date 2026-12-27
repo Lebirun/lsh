@@ -8,7 +8,7 @@
 #include <unistd.h>
 #include "shell/path.h"
 
-char *expand_path(struct mrsh_state *state, const char *file, bool exec,
+char *expand_path(struct lsh_state *state, const char *file, bool exec,
 		bool default_path) {
 	const char *start;
 	const char *end;
@@ -40,7 +40,7 @@ char *expand_path(struct mrsh_state *state, const char *file, bool exec,
 		}
 		start = path;
 	} else {
-		start = mrsh_env_get(state, "PATH", NULL);
+		start = lsh_env_get(state, "PATH", NULL);
 		if (start == NULL) {
 			return NULL;
 		}
@@ -81,16 +81,16 @@ char *expand_path(struct mrsh_state *state, const char *file, bool exec,
 }
 
 char *current_working_dir(void) {
-	struct mrsh_buffer buf = {0};
-	if (mrsh_buffer_reserve(&buf, 256) == NULL) {
+	struct lsh_buffer buf = {0};
+	if (lsh_buffer_reserve(&buf, 256) == NULL) {
 		return NULL;
 	}
 	while (getcwd(buf.data, buf.cap) == NULL) {
 		if (errno != ERANGE ||
-				mrsh_buffer_reserve(&buf, buf.cap * 2) == NULL) {
-			mrsh_buffer_finish(&buf);
+				lsh_buffer_reserve(&buf, buf.cap * 2) == NULL) {
+			lsh_buffer_finish(&buf);
 			return NULL;
 		}
 	}
-	return mrsh_buffer_steal(&buf);
+	return lsh_buffer_steal(&buf);
 }

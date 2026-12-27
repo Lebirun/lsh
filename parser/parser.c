@@ -54,8 +54,8 @@ const char *const keywords[] = {
 
 const size_t keywords_len = sizeof(keywords) / sizeof(keywords[0]);
 
-static struct mrsh_parser *parser_create(void) {
-	struct mrsh_parser *parser;
+static struct lsh_parser *parser_create(void) {
+	struct lsh_parser *parser;
 
 	parser = calloc(1, sizeof(*parser));
 	if (parser != NULL) {
@@ -65,8 +65,8 @@ static struct mrsh_parser *parser_create(void) {
 	return parser;
 }
 
-struct mrsh_parser *mrsh_parser_with_fd(int fd) {
-	struct mrsh_parser *parser = parser_create();
+struct lsh_parser *lsh_parser_with_fd(int fd) {
+	struct lsh_parser *parser = parser_create();
 
 	if (parser != NULL) {
 		parser->fd = fd;
@@ -74,8 +74,8 @@ struct mrsh_parser *mrsh_parser_with_fd(int fd) {
 	return parser;
 }
 
-struct mrsh_parser *parser_with_script_fd(int fd) {
-	struct mrsh_parser *parser = mrsh_parser_with_fd(fd);
+struct lsh_parser *parser_with_script_fd(int fd) {
+	struct lsh_parser *parser = lsh_parser_with_fd(fd);
 	struct stat st;
 
 	if (parser != NULL && fd != STDIN_FILENO && fstat(fd, &st) == 0 &&
@@ -86,8 +86,8 @@ struct mrsh_parser *parser_with_script_fd(int fd) {
 	return parser;
 }
 
-struct mrsh_parser *mrsh_parser_with_data(const char *buf, size_t len) {
-	struct mrsh_parser *parser;
+struct lsh_parser *lsh_parser_with_data(const char *buf, size_t len) {
+	struct lsh_parser *parser;
 	char *data;
 
 	if (len == SIZE_MAX) {
@@ -97,7 +97,7 @@ struct mrsh_parser *mrsh_parser_with_data(const char *buf, size_t len) {
 	if (parser == NULL) {
 		return NULL;
 	}
-	data = mrsh_buffer_add(&parser->buf, len + 1);
+	data = lsh_buffer_add(&parser->buf, len + 1);
 	if (data == NULL) {
 		free(parser);
 		return NULL;
@@ -110,8 +110,8 @@ struct mrsh_parser *mrsh_parser_with_data(const char *buf, size_t len) {
 	return parser;
 }
 
-struct mrsh_parser *mrsh_parser_with_buffer(struct mrsh_buffer *buf) {
-	struct mrsh_parser *parser = parser_create();
+struct lsh_parser *lsh_parser_with_buffer(struct lsh_buffer *buf) {
+	struct lsh_parser *parser = parser_create();
 
 	if (parser != NULL) {
 		parser->in_buf = buf;
@@ -119,17 +119,17 @@ struct mrsh_parser *mrsh_parser_with_buffer(struct mrsh_buffer *buf) {
 	return parser;
 }
 
-void mrsh_parser_destroy(struct mrsh_parser *parser) {
+void lsh_parser_destroy(struct lsh_parser *parser) {
 	if (parser == NULL) {
 		return;
 	}
-	mrsh_buffer_finish(&parser->buf);
-	mrsh_array_finish(&parser->here_documents);
+	lsh_buffer_finish(&parser->buf);
+	lsh_array_finish(&parser->here_documents);
 	free(parser->error.msg);
 	free(parser);
 }
 
-static ssize_t parser_peek_fd(struct mrsh_parser *parser, size_t size) {
+static ssize_t parser_peek_fd(struct lsh_parser *parser, size_t size) {
 	char *dst;
 	ssize_t n;
 	size_t n_read;
@@ -146,7 +146,7 @@ static ssize_t parser_peek_fd(struct mrsh_parser *parser, size_t size) {
 			read_size = space >= read_size && space < parser->read_ahead ?
 				space : parser->read_ahead;
 		}
-		dst = mrsh_buffer_reserve(&parser->buf, read_size);
+		dst = lsh_buffer_reserve(&parser->buf, read_size);
 		if (dst == NULL) {
 			return -1;
 		}
@@ -168,8 +168,8 @@ static ssize_t parser_peek_fd(struct mrsh_parser *parser, size_t size) {
 	return n_read;
 }
 
-static ssize_t parser_peek_buffer(struct mrsh_parser *parser, size_t size) {
-	struct mrsh_buffer previous;
+static ssize_t parser_peek_buffer(struct lsh_parser *parser, size_t size) {
+	struct lsh_buffer previous;
 	size_t n_read;
 
 	assert(parser->in_buf != NULL);
@@ -190,7 +190,7 @@ static ssize_t parser_peek_buffer(struct mrsh_parser *parser, size_t size) {
 		n_read = size;
 	}
 
-	if (!mrsh_buffer_append(&parser->buf, parser->in_buf->data, n_read)) {
+	if (!lsh_buffer_append(&parser->buf, parser->in_buf->data, n_read)) {
 		return -1;
 	}
 	memmove(parser->in_buf->data, parser->in_buf->data + n_read,
@@ -200,7 +200,7 @@ static ssize_t parser_peek_buffer(struct mrsh_parser *parser, size_t size) {
 	return n_read;
 }
 
-size_t parser_peek(struct mrsh_parser *parser, char *buf, size_t size) {
+size_t parser_peek(struct lsh_parser *parser, char *buf, size_t size) {
 	size_t available = parser->buf.len - parser->buf_start;
 	size_t n_more;
 	ssize_t n_read;
@@ -222,7 +222,7 @@ size_t parser_peek(struct mrsh_parser *parser, char *buf, size_t size) {
 			n_read = 0;
 		}
 		if (n_read < 0 || ((size_t)n_read < n_more &&
-				!mrsh_buffer_append_char(&parser->buf, '\0'))) {
+				!lsh_buffer_append_char(&parser->buf, '\0'))) {
 			parser_set_error(parser, "failed to read");
 			return 0;
 		}
@@ -239,13 +239,13 @@ size_t parser_peek(struct mrsh_parser *parser, char *buf, size_t size) {
 	return size;
 }
 
-char parser_peek_char(struct mrsh_parser *parser) {
+char parser_peek_char(struct lsh_parser *parser) {
 	char c = '\0';
 	parser_peek(parser, &c, sizeof(char));
 	return c;
 }
 
-size_t parser_read(struct mrsh_parser *parser, char *buf, size_t size) {
+size_t parser_read(struct lsh_parser *parser, char *buf, size_t size) {
 	size_t n = parser_peek(parser, buf, size);
 	const char *data;
 	size_t i;
@@ -272,13 +272,13 @@ size_t parser_read(struct mrsh_parser *parser, char *buf, size_t size) {
 	return n;
 }
 
-char parser_read_char(struct mrsh_parser *parser) {
+char parser_read_char(struct lsh_parser *parser) {
 	char c = '\0';
 	parser_read(parser, &c, sizeof(char));
 	return c;
 }
 
-void read_continuation_line(struct mrsh_parser *parser) {
+void read_continuation_line(struct lsh_parser *parser) {
 	char c = parser_read_char(parser);
 	assert(c == '\n');
 	parser->continuation_line = true;
@@ -297,7 +297,7 @@ bool is_operator_start(char c) {
 	}
 }
 
-void parser_set_error(struct mrsh_parser *parser, const char *msg) {
+void parser_set_error(struct lsh_parser *parser, const char *msg) {
 	if (msg != NULL) {
 		if (parser->error.msg != NULL) {
 			return;
@@ -309,26 +309,26 @@ void parser_set_error(struct mrsh_parser *parser, const char *msg) {
 	} else {
 		free(parser->error.msg);
 
-		parser->error.pos = (struct mrsh_position){0};
+		parser->error.pos = (struct lsh_position){0};
 		parser->error.msg = NULL;
 	}
 }
 
-const char *mrsh_parser_error(struct mrsh_parser *parser,
-		struct mrsh_position *pos) {
+const char *lsh_parser_error(struct lsh_parser *parser,
+		struct lsh_position *pos) {
 	if (pos != NULL) {
 		*pos = parser->error.pos;
 	}
 	return parser->error.msg;
 }
 
-void parser_begin(struct mrsh_parser *parser) {
+void parser_begin(struct lsh_parser *parser) {
 	parser_set_error(parser, NULL);
 	parser->continuation_line = false;
 }
 
 
-static void next_symbol(struct mrsh_parser *parser) {
+static void next_symbol(struct lsh_parser *parser) {
 	char c;
 	const char *str;
 	size_t i;
@@ -375,26 +375,26 @@ static void next_symbol(struct mrsh_parser *parser) {
 	parser->sym = TOKEN;
 }
 
-enum symbol_name get_symbol(struct mrsh_parser *parser) {
+enum symbol_name get_symbol(struct lsh_parser *parser) {
 	if (!parser->has_sym) {
 		next_symbol(parser);
 	}
 	return parser->sym;
 }
 
-void consume_symbol(struct mrsh_parser *parser) {
+void consume_symbol(struct lsh_parser *parser) {
 	parser->has_sym = false;
 }
 
-bool symbol(struct mrsh_parser *parser, enum symbol_name sym) {
+bool symbol(struct lsh_parser *parser, enum symbol_name sym) {
 	return get_symbol(parser) == sym;
 }
 
-bool eof(struct mrsh_parser *parser) {
+bool eof(struct lsh_parser *parser) {
 	return symbol(parser, EOF_TOKEN);
 }
 
-bool newline(struct mrsh_parser *parser) {
+bool newline(struct lsh_parser *parser) {
 	if (!symbol(parser, NEWLINE)) {
 		return false;
 	}
@@ -404,13 +404,13 @@ bool newline(struct mrsh_parser *parser) {
 	return true;
 }
 
-void linebreak(struct mrsh_parser *parser) {
+void linebreak(struct lsh_parser *parser) {
 	while (newline(parser)) {
 		
 	}
 }
 
-bool newline_list(struct mrsh_parser *parser) {
+bool newline_list(struct lsh_parser *parser) {
 	if (!newline(parser)) {
 		return false;
 	}
@@ -419,23 +419,23 @@ bool newline_list(struct mrsh_parser *parser) {
 	return true;
 }
 
-bool mrsh_parser_eof(struct mrsh_parser *parser) {
+bool lsh_parser_eof(struct lsh_parser *parser) {
 	return parser->has_sym && parser->sym == EOF_TOKEN;
 }
 
-void mrsh_parser_set_alias_func(struct mrsh_parser *parser,
-		mrsh_parser_alias_func alias, void *user_data) {
+void lsh_parser_set_alias_func(struct lsh_parser *parser,
+		lsh_parser_alias_func alias, void *user_data) {
 	parser->alias = alias;
 	parser->alias_user_data = user_data;
 }
 
-bool mrsh_parser_continuation_line(struct mrsh_parser *parser) {
+bool lsh_parser_continuation_line(struct lsh_parser *parser) {
 	return parser->continuation_line;
 }
 
-void mrsh_parser_reset(struct mrsh_parser *parser) {
+void lsh_parser_reset(struct lsh_parser *parser) {
 	parser->buf_start = parser->buf.len = 0;
 	parser->eof = false;
 	parser->has_sym = false;
-	parser->pos = (struct mrsh_position){0};
+	parser->pos = (struct lsh_position){0};
 }

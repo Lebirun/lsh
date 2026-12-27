@@ -36,23 +36,23 @@ static void sigint_handler(int n) {
 
 static char *get_history_path(void) {
 	const char *home = getenv("HOME");
-	int len = snprintf(NULL, 0, "%s/.mrsh_history", home);
+	int len = snprintf(NULL, 0, "%s/.lsh_history", home);
 	char *path = malloc(len + 1);
 	if (path == NULL) {
 		return NULL;
 	}
-	snprintf(path, len + 1, "%s/.mrsh_history", home);
+	snprintf(path, len + 1, "%s/.lsh_history", home);
 	return path;
 }
 
-void interactive_init(struct mrsh_state *state) {
+void interactive_init(struct lsh_state *state) {
 	rl_initialize();
 	char *history_path = get_history_path();
 	read_history(history_path);
 	free(history_path);
 }
 
-size_t interactive_next(struct mrsh_state *state,
+size_t interactive_next(struct lsh_state *state,
 		char **line, const char *prompt) {
 	
 #if defined(HAVE_READLINE)
@@ -68,7 +68,7 @@ size_t interactive_next(struct mrsh_state *state,
 		return 0;
 	}
 	size_t len = strlen(rline);
-	if (!(state->options & MRSH_OPT_NOLOG)) {
+	if (!(state->options & LSH_OPT_NOLOG)) {
 		add_history(rline);
 		char *history_path = get_history_path();
 		write_history(history_path);

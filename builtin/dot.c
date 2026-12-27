@@ -14,13 +14,13 @@
 
 static const char source_usage[] = "usage: . <path>\n";
 
-int builtin_dot(struct mrsh_state *state, int argc, char *argv[]) {
+int builtin_dot(struct lsh_state *state, int argc, char *argv[]) {
 	char *path;
 	int fd;
-	struct mrsh_parser *parser;
-	struct mrsh_program *program;
+	struct lsh_parser *parser;
+	struct lsh_program *program;
 	int ret;
-	struct mrsh_position err_pos;
+	struct lsh_position err_pos;
 	const char *err_msg;
 
 	if (argc != 2) {
@@ -50,10 +50,10 @@ int builtin_dot(struct mrsh_state *state, int argc, char *argv[]) {
 		close(fd);
 		goto error;
 	}
-	program = mrsh_parse_program(parser);
+	program = lsh_parse_program(parser);
 	close(fd);
 
-	err_msg = mrsh_parser_error(parser, &err_pos);
+	err_msg = lsh_parser_error(parser, &err_pos);
 	if (err_msg != NULL) {
 		fprintf(stderr, "%s %d:%d: %s\n",
 			argv[1], err_pos.line, err_pos.column, err_msg);
@@ -61,12 +61,12 @@ int builtin_dot(struct mrsh_state *state, int argc, char *argv[]) {
 	} else {
 		ret = 0;
 	}
-	mrsh_parser_destroy(parser);
+	lsh_parser_destroy(parser);
 
 	if (ret == 0 && program != NULL) {
-		ret = mrsh_run_program(state, program);
+		ret = lsh_run_program(state, program);
 	}
-	mrsh_program_destroy(program);
+	lsh_program_destroy(program);
 	return ret;
 
 error:

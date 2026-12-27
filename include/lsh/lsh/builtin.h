@@ -1,19 +1,19 @@
-#ifndef MRSH_BUILTIN_H
-#define MRSH_BUILTIN_H
+#ifndef LSH_PUBLIC_BUILTIN_H
+#define LSH_PUBLIC_BUILTIN_H
 
 #include <stdbool.h>
 #include <lsh/shell.h>
 
-bool mrsh_has_builtin(const char *name);
-bool mrsh_has_special_builtin(const char *name);
-int mrsh_run_builtin(struct mrsh_state *state, int argc, char *argv[]);
+bool lsh_has_builtin(const char *name);
+bool lsh_has_special_builtin(const char *name);
+int lsh_run_builtin(struct lsh_state *state, int argc, char *argv[]);
 
-struct mrsh_init_args {
+struct lsh_init_args {
 	const char *command_file;
 	const char *command_str;
 };
 
-int mrsh_process_args(struct mrsh_state *state, struct mrsh_init_args *args,
+int lsh_process_args(struct lsh_state *state, struct lsh_init_args *args,
 	int argc, char *argv[]);
 
 #endif

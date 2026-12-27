@@ -9,12 +9,12 @@
 
 struct builtin {
 	const char *name;
-	mrsh_builtin_func func;
+	lsh_builtin_func func;
 	bool special;
 	const char *synopsis;
 };
 
-static int builtin_help(struct mrsh_state *state, int argc, char *argv[]);
+static int builtin_help(struct lsh_state *state, int argc, char *argv[]);
 
 static const struct builtin builtins[] = {
 	{ ".", builtin_dot, true, "path" },
@@ -101,7 +101,7 @@ static const struct builtin *get_builtin(const char *name) {
 	return NULL;
 }
 
-static int builtin_help(struct mrsh_state *state, int argc, char *argv[]) {
+static int builtin_help(struct lsh_state *state, int argc, char *argv[]) {
 	const struct builtin *builtin;
 	size_t count = sizeof(builtins) / sizeof(builtins[0]);
 	size_t i;
@@ -132,16 +132,16 @@ static int builtin_help(struct mrsh_state *state, int argc, char *argv[]) {
 	return status;
 }
 
-bool mrsh_has_builtin(const char *name) {
+bool lsh_has_builtin(const char *name) {
 	return get_builtin(name) != NULL;
 }
 
-bool mrsh_has_special_builtin(const char *name) {
+bool lsh_has_special_builtin(const char *name) {
 	const struct builtin *builtin = get_builtin(name);
 	return builtin != NULL && builtin->special;
 }
 
-int mrsh_run_builtin(struct mrsh_state *state, int argc, char *argv[]) {
+int lsh_run_builtin(struct lsh_state *state, int argc, char *argv[]) {
 	const struct builtin *builtin;
 
 	assert(argc > 0);
@@ -180,13 +180,13 @@ void print_escaped(const char *value) {
 struct collect_iter {
 	size_t len;
 	uint32_t attribs;
-	struct mrsh_collect_var *values;
+	struct lsh_collect_var *values;
 };
 
 static void collect_vars_iterator(const char *key, void *_var, void *data) {
-	const struct mrsh_variable *var = _var;
+	const struct lsh_variable *var = _var;
 	struct collect_iter *iter = data;
-	if (iter->attribs != MRSH_VAR_ATTRIB_NONE
+	if (iter->attribs != LSH_VAR_ATTRIB_NONE
 			&& !(var->attribs & iter->attribs)) {
 		return;
 	}
@@ -195,14 +195,14 @@ static void collect_vars_iterator(const char *key, void *_var, void *data) {
 }
 
 static int varcmp(const void *p1, const void *p2) {
-	const struct mrsh_collect_var *v1 = p1;
-	const struct mrsh_collect_var *v2 = p2;
+	const struct lsh_collect_var *v1 = p1;
+	const struct lsh_collect_var *v2 = p2;
 	return strcmp(v1->key, v2->key);
 }
 
-struct mrsh_collect_var *collect_vars(struct mrsh_state *state,
+struct lsh_collect_var *collect_vars(struct lsh_state *state,
 		uint32_t attribs, size_t *count) {
-	struct mrsh_state_priv *priv;
+	struct lsh_state_priv *priv;
 	struct collect_iter iter;
 
 	priv = state_get_priv(state);
@@ -216,7 +216,7 @@ struct mrsh_collect_var *collect_vars(struct mrsh_state *state,
 			return NULL;
 		}
 	}
-	mrsh_hashtable_for_each(&priv->variables, collect_vars_iterator, &iter);
+	lsh_hashtable_for_each(&priv->variables, collect_vars_iterator, &iter);
 	if (iter.len > 1) {
 		qsort(iter.values, iter.len, sizeof(*iter.values), varcmp);
 	}

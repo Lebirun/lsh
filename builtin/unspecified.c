@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include "builtin.h"
 
-int builtin_unspecified(struct mrsh_state *state, int argc, char *argv[]) {
+int builtin_unspecified(struct lsh_state *state, int argc, char *argv[]) {
 	(void)argc;
 	
 	if (state->interactive) {

@@ -7,76 +7,76 @@
 #include "process.h"
 #include "shell/trap.h"
 
-struct mrsh_variable {
+struct lsh_variable {
 	uint32_t attribs;
 	char value[];
 };
 
-struct mrsh_function {
-	struct mrsh_command *body;
+struct lsh_function {
+	struct lsh_command *body;
 };
 
-enum mrsh_branch_control {
-	MRSH_BRANCH_BREAK,
-	MRSH_BRANCH_CONTINUE,
-	MRSH_BRANCH_RETURN,
-	MRSH_BRANCH_EXIT,
+enum lsh_branch_control {
+	LSH_BRANCH_BREAK,
+	LSH_BRANCH_CONTINUE,
+	LSH_BRANCH_RETURN,
+	LSH_BRANCH_EXIT,
 };
 
-struct mrsh_call_frame_priv {
-	struct mrsh_call_frame pub;
+struct lsh_call_frame_priv {
+	struct lsh_call_frame pub;
 
-	enum mrsh_branch_control branch_control;
+	enum lsh_branch_control branch_control;
 	int nloops;
 	bool owns_argv;
 };
 
-struct mrsh_trap {
-	struct mrsh_trap *next;
-	struct mrsh_program *program;
+struct lsh_trap {
+	struct lsh_trap *next;
+	struct lsh_program *program;
 	int sig;
-	enum mrsh_trap_action action;
+	enum lsh_trap_action action;
 };
 
-struct mrsh_state_priv {
-	struct mrsh_state pub;
-	struct mrsh_call_frame_priv initial_frame;
+struct lsh_state_priv {
+	struct lsh_state pub;
+	struct lsh_call_frame_priv initial_frame;
 	char *initial_argv[2];
 
 	int term_fd;
-	struct mrsh_array processes;
-	struct mrsh_hashtable aliases; 
-	struct mrsh_hashtable variables; 
-	struct mrsh_hashtable functions; 
+	struct lsh_array processes;
+	struct lsh_hashtable aliases;
+	struct lsh_hashtable variables;
+	struct lsh_hashtable functions;
 
 	bool job_control;
 	pid_t pgid;
 	struct termios term_modes;
-	struct mrsh_array jobs; 
-	struct mrsh_job *foreground_job;
+	struct lsh_array jobs;
+	struct lsh_job *foreground_job;
 
-	struct mrsh_trap *traps;
+	struct lsh_trap *traps;
 
 	
 	bool child; 
 };
 
 
-struct mrsh_context {
-	struct mrsh_state *state;
+struct lsh_context {
+	struct lsh_state *state;
 	
 	
-	struct mrsh_job *job;
+	struct lsh_job *job;
 	
 	bool background;
 };
 
-void function_destroy(struct mrsh_function *fn);
+void function_destroy(struct lsh_function *fn);
 
-struct mrsh_call_frame_priv *call_frame_get_priv(struct mrsh_call_frame *frame);
+struct lsh_call_frame_priv *call_frame_get_priv(struct lsh_call_frame *frame);
 
-struct mrsh_state_priv *state_get_priv(struct mrsh_state *state);
-bool push_frame(struct mrsh_state *state, int argc, char **argv);
-void pop_frame(struct mrsh_state *state);
+struct lsh_state_priv *state_get_priv(struct lsh_state *state);
+bool push_frame(struct lsh_state *state, int argc, char **argv);
+void pop_frame(struct lsh_state *state);
 
 #endif

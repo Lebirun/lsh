@@ -6,9 +6,9 @@
 #include "shell/task.h"
 
 
-static struct mrsh_process *init_child(struct mrsh_context *ctx, pid_t pid) {
-	struct mrsh_process *proc = process_create(ctx->state, pid);
-	if (ctx->state->options & MRSH_OPT_MONITOR) {
+static struct lsh_process *init_child(struct lsh_context *ctx, pid_t pid) {
+	struct lsh_process *proc = process_create(ctx->state, pid);
+	if (ctx->state->options & LSH_OPT_MONITOR) {
 		job_add_process(ctx->job, proc);
 
 		if (ctx->state->interactive && !ctx->background) {
@@ -18,12 +18,12 @@ static struct mrsh_process *init_child(struct mrsh_context *ctx, pid_t pid) {
 	return proc;
 }
 
-int run_pipeline(struct mrsh_context *ctx, struct mrsh_pipeline *pl) {
-	struct mrsh_state_priv *priv = state_get_priv(ctx->state);
-	struct mrsh_context child_ctx;
-	struct mrsh_array procs;
-	struct mrsh_command *cmd;
-	struct mrsh_process *proc;
+int run_pipeline(struct lsh_context *ctx, struct lsh_pipeline *pl) {
+	struct lsh_state_priv *priv = state_get_priv(ctx->state);
+	struct lsh_context child_ctx;
+	struct lsh_array procs;
+	struct lsh_command *cmd;
+	struct lsh_process *proc;
 	int created_job;
 	int status;
 	int next_stdin;
@@ -32,12 +32,12 @@ int run_pipeline(struct mrsh_context *ctx, struct mrsh_pipeline *pl) {
 	int fds[2];
 	pid_t pid;
 	int ret;
-	const struct mrsh_node *job_node;
+	const struct lsh_node *job_node;
 	size_t i;
 
 	child_ctx = *ctx;
 	created_job = 0;
-	if (child_ctx.job == NULL && (ctx->state->options & MRSH_OPT_MONITOR)) {
+	if (child_ctx.job == NULL && (ctx->state->options & LSH_OPT_MONITOR)) {
 		job_node = ctx->background ? &pl->and_or_list.node : NULL;
 		child_ctx.job = job_create(ctx->state, job_node);
 		created_job = 1;
@@ -61,7 +61,7 @@ int run_pipeline(struct mrsh_context *ctx, struct mrsh_pipeline *pl) {
 	}
 
 	memset(&procs, 0, sizeof(procs));
-	mrsh_array_reserve(&procs, pl->commands.len);
+	lsh_array_reserve(&procs, pl->commands.len);
 	next_stdin = -1;
 	cur_stdin = -1;
 	cur_stdout = -1;
@@ -90,7 +90,7 @@ int run_pipeline(struct mrsh_context *ctx, struct mrsh_pipeline *pl) {
 			priv->child = true;
 
 			init_child(&child_ctx, getpid());
-			if (ctx->state->options & MRSH_OPT_MONITOR) {
+			if (ctx->state->options & LSH_OPT_MONITOR) {
 				init_job_child_process(ctx->state);
 			}
 
@@ -125,7 +125,7 @@ int run_pipeline(struct mrsh_context *ctx, struct mrsh_pipeline *pl) {
 		}
 
 		proc = init_child(&child_ctx, pid);
-		mrsh_array_add(&procs, proc);
+		lsh_array_add(&procs, proc);
 
 		if (cur_stdin >= 0) {
 			close(cur_stdin);
@@ -151,7 +151,7 @@ int run_pipeline(struct mrsh_context *ctx, struct mrsh_pipeline *pl) {
 		}
 	}
 
-	if (!(ctx->state->options & MRSH_OPT_MONITOR)) {
+	if (!(ctx->state->options & LSH_OPT_MONITOR)) {
 		for (i = 0; i < procs.len; ++i) {
 			process_destroy(procs.data[i]);
 		}
@@ -175,7 +175,7 @@ cleanup:
 			job_set_node(child_ctx.job, &pl->and_or_list.node);
 		}
 	}
-	mrsh_array_finish(&procs);
+	lsh_array_finish(&procs);
 	if (pl->bang && ret >= 0) {
 		ret = !ret;
 	}

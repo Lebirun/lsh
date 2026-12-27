@@ -4,21 +4,21 @@
 #include <stdlib.h>
 #include <string.h>
 #include "builtin.h"
-#include "mrsh_getopt.h"
+#include "lsh_getopt.h"
 
 static const char hash_usage[] = "usage: hash -r|utility...\n";
 
-int builtin_hash(struct mrsh_state *state, int argc, char *argv[]) {
+int builtin_hash(struct lsh_state *state, int argc, char *argv[]) {
 	
-	_mrsh_optind = 0;
+	_lsh_optind = 0;
 	int opt;
-	while ((opt = _mrsh_getopt(argc, argv, ":r")) != -1) {
+	while ((opt = _lsh_getopt(argc, argv, ":r")) != -1) {
 		switch (opt) {
 		case 'r':
 			
 			return 0;
 		default:
-			fprintf(stderr, "hash: unknown option -- %c\n", _mrsh_optopt);
+			fprintf(stderr, "hash: unknown option -- %c\n", _lsh_optopt);
 			fprintf(stderr, hash_usage);
 			return 1;
 		}
@@ -37,7 +37,7 @@ int builtin_hash(struct mrsh_state *state, int argc, char *argv[]) {
 			return 1;
 		}
 
-		if (mrsh_has_builtin(utility)) {
+		if (lsh_has_builtin(utility)) {
 			continue;
 		}
 

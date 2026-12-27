@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "builtin.h"
-#include "mrsh_getopt.h"
+#include "lsh_getopt.h"
 #include "shell/shell.h"
 
 static const char unalias_usage[] = "usage: unalias -a|alias-name...\n";
@@ -16,8 +16,8 @@ static void free_alias_iterator(const char *key, void *value,
 	free(value);
 }
 
-int builtin_unalias(struct mrsh_state *state, int argc, char *argv[]) {
-	struct mrsh_state_priv *priv;
+int builtin_unalias(struct lsh_state *state, int argc, char *argv[]) {
+	struct lsh_state_priv *priv;
 	bool all;
 	int opt;
 	int i;
@@ -25,36 +25,36 @@ int builtin_unalias(struct mrsh_state *state, int argc, char *argv[]) {
 	priv = state_get_priv(state);
 	all = false;
 
-	_mrsh_optind = 0;
-	while ((opt = _mrsh_getopt(argc, argv, ":a")) != -1) {
+	_lsh_optind = 0;
+	while ((opt = _lsh_getopt(argc, argv, ":a")) != -1) {
 		switch (opt) {
 		case 'a':
 			all = true;
 			break;
 		default:
-			fprintf(stderr, "unalias: unknown option -- %c\n", _mrsh_optopt);
+			fprintf(stderr, "unalias: unknown option -- %c\n", _lsh_optopt);
 			fprintf(stderr, unalias_usage);
 			return 1;
 		}
 	}
 
 	if (all) {
-		if (_mrsh_optind < argc) {
+		if (_lsh_optind < argc) {
 			fprintf(stderr, unalias_usage);
 			return 1;
 		}
-		mrsh_hashtable_for_each(&priv->aliases, free_alias_iterator, NULL);
-		mrsh_hashtable_finish(&priv->aliases);
+		lsh_hashtable_for_each(&priv->aliases, free_alias_iterator, NULL);
+		lsh_hashtable_finish(&priv->aliases);
 		return 0;
 	}
 
-	if (_mrsh_optind == argc) {
+	if (_lsh_optind == argc) {
 		fprintf(stderr, unalias_usage);
 		return 1;
 	}
 
-	for (i = _mrsh_optind; i < argc; ++i) {
-		free(mrsh_hashtable_del(&priv->aliases, argv[i]));
+	for (i = _lsh_optind; i < argc; ++i) {
+		free(lsh_hashtable_del(&priv->aliases, argv[i]));
 	}
 	return 0;
 }

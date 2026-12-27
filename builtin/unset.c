@@ -4,19 +4,19 @@
 #include <stdlib.h>
 #include <string.h>
 #include "builtin.h"
-#include "mrsh_getopt.h"
+#include "lsh_getopt.h"
 #include "shell/shell.h"
 
 static const char unset_usage[] = "usage: unset [-fv] name...\n";
 
-int builtin_unset(struct mrsh_state *state, int argc, char *argv[]) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
+int builtin_unset(struct lsh_state *state, int argc, char *argv[]) {
+	struct lsh_state_priv *priv = state_get_priv(state);
 
 	bool funcs = false;
 
-	_mrsh_optind = 0;
+	_lsh_optind = 0;
 	int opt;
-	while ((opt = _mrsh_getopt(argc, argv, ":fv")) != -1) {
+	while ((opt = _lsh_getopt(argc, argv, ":fv")) != -1) {
 		switch (opt) {
 		case 'f':
 			funcs = true;
@@ -25,29 +25,29 @@ int builtin_unset(struct mrsh_state *state, int argc, char *argv[]) {
 			funcs = false;
 			break;
 		default:
-			fprintf(stderr, "unset: unknown option -- %c\n", _mrsh_optopt);
+			fprintf(stderr, "unset: unknown option -- %c\n", _lsh_optopt);
 			fprintf(stderr, unset_usage);
 			return 1;
 		}
 	}
-	if (_mrsh_optind >= argc) {
+	if (_lsh_optind >= argc) {
 		fprintf(stderr, unset_usage);
 		return 1;
 	}
-	for (int i = _mrsh_optind; i < argc; ++i) {
+	for (int i = _lsh_optind; i < argc; ++i) {
 		if (!funcs) {
 			uint32_t prev_attribs = 0;
-			if (mrsh_env_get(state, argv[i], &prev_attribs)) {
-				if ((prev_attribs & MRSH_VAR_ATTRIB_READONLY)) {
+			if (lsh_env_get(state, argv[i], &prev_attribs)) {
+				if ((prev_attribs & LSH_VAR_ATTRIB_READONLY)) {
 					fprintf(stderr,
 						"unset: cannot modify readonly variable %s\n", argv[i]);
 					return 1;
 				}
-				mrsh_env_unset(state, argv[i]);
+				lsh_env_unset(state, argv[i]);
 			}
 		} else {
-			struct mrsh_function *oldfn =
-				mrsh_hashtable_del(&priv->functions, argv[i]);
+			struct lsh_function *oldfn =
+				lsh_hashtable_del(&priv->functions, argv[i]);
 			function_destroy(oldfn);
 		}
 	}

@@ -17,34 +17,34 @@ static char prompt_user[] = "$ ";
 static char prompt_continuation[] = "> ";
 static char prompt_trace[] = "+ ";
 
-static char *expand_str(struct mrsh_state *state, const char *src) {
-	struct mrsh_parser *parser = mrsh_parser_with_data(src, strlen(src));
+static char *expand_str(struct lsh_state *state, const char *src) {
+	struct lsh_parser *parser = lsh_parser_with_data(src, strlen(src));
 	if (parser == NULL) {
 		return NULL;
 	}
-	struct mrsh_word *word = parameter_expansion_word(parser);
+	struct lsh_word *word = parameter_expansion_word(parser);
 	if (word == NULL) {
-		struct mrsh_position err_pos;
-		const char *err_msg = mrsh_parser_error(parser, &err_pos);
+		struct lsh_position err_pos;
+		const char *err_msg = lsh_parser_error(parser, &err_pos);
 		if (err_msg != NULL) {
 			fprintf(stderr, "%d:%d: syntax error: %s\n",
 				err_pos.line, err_pos.column, err_msg);
 		} else {
 			fprintf(stderr, "expand_str: unknown error\n");
 		}
-		mrsh_parser_destroy(parser);
+		lsh_parser_destroy(parser);
 		return NULL;
 	}
-	mrsh_parser_destroy(parser);
-	mrsh_run_word(state, &word);
-	char *str = mrsh_word_str(word);
-	mrsh_word_destroy(word);
+	lsh_parser_destroy(parser);
+	lsh_run_word(state, &word);
+	char *str = lsh_word_str(word);
+	lsh_word_destroy(word);
 	return str;
 }
 
 static char *__attribute__((section(".text.hot.user"))) expand_ps(
-		struct mrsh_state *state, const char *name) {
-	const char *ps = mrsh_env_get(state, name, NULL);
+		struct lsh_state *state, const char *name) {
+	const char *ps = lsh_env_get(state, name, NULL);
 	if (ps == NULL) {
 		return NULL;
 	}
@@ -56,8 +56,8 @@ static char *__attribute__((section(".text.hot.user"))) expand_ps(
 	return str;
 }
 
-char *__attribute__((section(".text.hot.user"))) mrsh_get_ps1(
-		struct mrsh_state *state, int next_history_id) {
+char *__attribute__((section(".text.hot.user"))) lsh_get_ps1(
+		struct lsh_state *state, int next_history_id) {
 	char *str;
 
 	(void)next_history_id;
@@ -68,8 +68,8 @@ char *__attribute__((section(".text.hot.user"))) mrsh_get_ps1(
 	return getuid() ? prompt_user : prompt_root;
 }
 
-char *__attribute__((section(".text.hot.user"))) mrsh_get_ps2(
-		struct mrsh_state *state) {
+char *__attribute__((section(".text.hot.user"))) lsh_get_ps2(
+		struct lsh_state *state) {
 	char *str;
 
 	str = expand_ps(state, "PS2");
@@ -79,8 +79,8 @@ char *__attribute__((section(".text.hot.user"))) mrsh_get_ps2(
 	return prompt_continuation;
 }
 
-char *__attribute__((section(".text.hot.user"))) mrsh_get_ps4(
-		struct mrsh_state *state) {
+char *__attribute__((section(".text.hot.user"))) lsh_get_ps4(
+		struct lsh_state *state) {
 	char *str;
 
 	str = expand_ps(state, "PS4");
@@ -90,7 +90,7 @@ char *__attribute__((section(".text.hot.user"))) mrsh_get_ps4(
 	return prompt_trace;
 }
 
-void __attribute__((section(".text.hot.user"))) mrsh_prompt_free(char *prompt) {
+void __attribute__((section(".text.hot.user"))) lsh_prompt_free(char *prompt) {
 	if (prompt == prompt_root || prompt == prompt_user ||
 			prompt == prompt_continuation || prompt == prompt_trace) {
 		return;
@@ -98,7 +98,7 @@ void __attribute__((section(".text.hot.user"))) mrsh_prompt_free(char *prompt) {
 	free(prompt);
 }
 
-bool mrsh_populate_env(struct mrsh_state *state, char **environ) {
+bool lsh_populate_env(struct lsh_state *state, char **environ) {
 	char *eql;
 	char *val;
 	char saved;
@@ -116,73 +116,99 @@ bool mrsh_populate_env(struct mrsh_state *state, char **environ) {
 		val = eql + 1;
 		saved = *eql;
 		*eql = '\0';
-		mrsh_env_set(state, environ[i], val, MRSH_VAR_ATTRIB_EXPORT);
+		lsh_env_set(state, environ[i], val, LSH_VAR_ATTRIB_EXPORT);
 		*eql = saved;
 	}
 
-	mrsh_env_set(state, "IFS", " \t\n", MRSH_VAR_ATTRIB_NONE);
+	lsh_env_set(state, "IFS", " \t\n", LSH_VAR_ATTRIB_NONE);
 
 	ppid = getppid();
 	snprintf(ppid_str, sizeof(ppid_str), "%d", ppid);
-	mrsh_env_set(state, "PPID", ppid_str, MRSH_VAR_ATTRIB_NONE);
+	lsh_env_set(state, "PPID", ppid_str, LSH_VAR_ATTRIB_NONE);
 
-	pwd = mrsh_env_get(state, "PWD", NULL);
+	pwd = lsh_env_get(state, "PWD", NULL);
 	if (pwd == NULL) {
 		cwd = current_working_dir();
 		if (cwd == NULL) {
 			perror("current_working_dir failed");
 			return false;
 		}
-		mrsh_env_set(state, "PWD", cwd,
-				MRSH_VAR_ATTRIB_EXPORT | MRSH_VAR_ATTRIB_READONLY);
+		lsh_env_set(state, "PWD", cwd,
+				LSH_VAR_ATTRIB_EXPORT | LSH_VAR_ATTRIB_READONLY);
 		free(cwd);
 	} else {
-		mrsh_env_set(state, "PWD", pwd,
-				MRSH_VAR_ATTRIB_EXPORT | MRSH_VAR_ATTRIB_READONLY);
+		lsh_env_set(state, "PWD", pwd,
+				LSH_VAR_ATTRIB_EXPORT | LSH_VAR_ATTRIB_READONLY);
 	}
 
-	mrsh_env_set(state, "OPTIND", "1", MRSH_VAR_ATTRIB_NONE);
+	lsh_env_set(state, "OPTIND", "1", LSH_VAR_ATTRIB_NONE);
 	return true;
 }
 
-static void source_file(struct mrsh_state *state, char *path) {
-	if (access(path, F_OK) == -1) {
-		return;
-	}
+static int source_file(struct lsh_state *state, char *path) {
 	char *env_argv[] = { ".", path };
-	mrsh_run_builtin(state, sizeof(env_argv) / sizeof(env_argv[0]), env_argv);
+
+	if (access(path, F_OK) == -1) {
+		return errno;
+	}
+	lsh_run_builtin(state, sizeof(env_argv) / sizeof(env_argv[0]), env_argv);
+	return 0;
 }
 
-void mrsh_source_profile(struct mrsh_state *state) {
-	source_file(state, "/etc/profile");
+static int source_home_file(struct lsh_state *state, const char *name) {
+	const char *home;
+	char *path;
+	int n;
+	int error;
 
-	const char *home = getenv("HOME");
-	int n = snprintf(NULL, 0, "%s/.profile", home);
+	home = lsh_env_get(state, "HOME", NULL);
+	if (home == NULL || home[0] != '/') {
+		return ENOENT;
+	}
+	n = snprintf(NULL, 0, "%s/%s", home, name);
 	if (n < 0) {
 		perror("snprintf failed");
-		return;
+		return EINVAL;
 	}
-	char *path = malloc(n + 1);
+	path = malloc((size_t)n + 1);
 	if (path == NULL) {
 		perror("malloc failed");
-		return;
+		return ENOMEM;
 	}
-	snprintf(path, n + 1, "%s/.profile", home);
-
-	source_file(state, path);
-
+	snprintf(path, (size_t)n + 1, "%s/%s", home, name);
+	error = source_file(state, path);
 	free(path);
+	return error;
 }
 
-void mrsh_source_env(struct mrsh_state *state) {
-	char *path = getenv("ENV");
-	if (path == NULL) {
-		return;
+void lsh_source_profile(struct lsh_state *state) {
+	source_file(state, "/etc/profile");
+	if (state->exit == -1) {
+		source_home_file(state, ".profile");
 	}
+}
+
+void lsh_source_env(struct lsh_state *state) {
+	const char *env;
+	char *path;
+	int error;
+
 	if (getuid() != geteuid() || getgid() != getegid()) {
 		return;
 	}
-	path = expand_str(state, path);
+	env = lsh_env_get(state, "ENV", NULL);
+	if (env == NULL) {
+		error = source_home_file(state, ".lshrc");
+		if (error == ENOENT || error == ENOTDIR) {
+			source_file(state, "/etc/lsh/lshrc");
+		}
+		return;
+	}
+	path = expand_str(state, env);
+	if (path == NULL || path[0] == '\0') {
+		free(path);
+		return;
+	}
 	if (path[0] != '/') {
 		fprintf(stderr, "Error: $ENV is not an absolute path; "
 				"this is undefined behavior.\n");
@@ -193,6 +219,6 @@ void mrsh_source_env(struct mrsh_state *state) {
 	free(path);
 }
 
-bool mrsh_run_exit_trap(struct mrsh_state *state) {
+bool lsh_run_exit_trap(struct lsh_state *state) {
 	return run_exit_trap(state);
 }

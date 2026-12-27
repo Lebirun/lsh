@@ -5,7 +5,7 @@
 #include <stdbool.h>
 
 
-char *expand_path(struct mrsh_state *state, const char *file, bool exec,
+char *expand_path(struct lsh_state *state, const char *file, bool exec,
 	bool default_path);
 
 char *current_working_dir(void);

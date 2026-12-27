@@ -21,10 +21,10 @@ static size_t bucket_index(unsigned int hash, size_t buckets_len) {
 	return hash & (buckets_len - 1);
 }
 
-static bool hashtable_resize(struct mrsh_hashtable *table, size_t buckets_len) {
-	struct mrsh_hashtable_entry **buckets;
-	struct mrsh_hashtable_entry *entry;
-	struct mrsh_hashtable_entry *next;
+static bool hashtable_resize(struct lsh_hashtable *table, size_t buckets_len) {
+	struct lsh_hashtable_entry **buckets;
+	struct lsh_hashtable_entry *entry;
+	struct lsh_hashtable_entry *next;
 	size_t i;
 	size_t bucket;
 
@@ -48,11 +48,11 @@ static bool hashtable_resize(struct mrsh_hashtable *table, size_t buckets_len) {
 	return true;
 }
 
-void *__attribute__((section(".text.hot.user"))) mrsh_hashtable_get(
-		struct mrsh_hashtable *table, const char *key) {
+void *__attribute__((section(".text.hot.user"))) lsh_hashtable_get(
+		struct lsh_hashtable *table, const char *key) {
 	unsigned int hash;
 	size_t bucket;
-	struct mrsh_hashtable_entry *entry;
+	struct lsh_hashtable_entry *entry;
 
 	if (table->buckets_len == 0) {
 		return NULL;
@@ -71,13 +71,13 @@ void *__attribute__((section(".text.hot.user"))) mrsh_hashtable_get(
 	return NULL;
 }
 
-void *mrsh_hashtable_set(struct mrsh_hashtable *table, const char *key,
+void *lsh_hashtable_set(struct lsh_hashtable *table, const char *key,
 		void *value) {
 	unsigned int hash;
 	size_t bucket;
 	size_t key_len;
 	size_t buckets_len;
-	struct mrsh_hashtable_entry *entry;
+	struct lsh_hashtable_entry *entry;
 	void *old_value;
 
 	hash = djb2(key);
@@ -124,18 +124,18 @@ void *mrsh_hashtable_set(struct mrsh_hashtable *table, const char *key,
 	return old_value;
 }
 
-static void hashtable_entry_destroy(struct mrsh_hashtable_entry *entry) {
+static void hashtable_entry_destroy(struct lsh_hashtable_entry *entry) {
 	if (entry == NULL) {
 		return;
 	}
 	free(entry);
 }
 
-void *mrsh_hashtable_del(struct mrsh_hashtable *table, const char *key) {
+void *lsh_hashtable_del(struct lsh_hashtable *table, const char *key) {
 	unsigned int hash;
 	size_t bucket;
-	struct mrsh_hashtable_entry *entry;
-	struct mrsh_hashtable_entry *previous;
+	struct lsh_hashtable_entry *entry;
+	struct lsh_hashtable_entry *previous;
 	void *old_value;
 
 	if (table->buckets_len == 0) {
@@ -176,9 +176,9 @@ void *mrsh_hashtable_del(struct mrsh_hashtable *table, const char *key) {
 	return old_value;
 }
 
-void mrsh_hashtable_finish(struct mrsh_hashtable *table) {
-	struct mrsh_hashtable_entry *entry;
-	struct mrsh_hashtable_entry *next;
+void lsh_hashtable_finish(struct lsh_hashtable *table) {
+	struct lsh_hashtable_entry *entry;
+	struct lsh_hashtable_entry *next;
 	size_t i;
 
 	for (i = 0; i < table->buckets_len; i++) {
@@ -195,10 +195,10 @@ void mrsh_hashtable_finish(struct mrsh_hashtable *table) {
 	table->len = 0;
 }
 
-void mrsh_hashtable_for_each(struct mrsh_hashtable *table,
-		mrsh_hashtable_iterator_func iterator, void *user_data) {
-	struct mrsh_hashtable_entry *entry;
-	struct mrsh_hashtable_entry *next;
+void lsh_hashtable_for_each(struct lsh_hashtable *table,
+		lsh_hashtable_iterator_func iterator, void *user_data) {
+	struct lsh_hashtable_entry *entry;
+	struct lsh_hashtable_entry *next;
 	size_t i;
 
 	for (i = 0; i < table->buckets_len; i++) {

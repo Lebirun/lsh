@@ -1,18 +1,18 @@
-#ifndef MRSH_ARRAY_H
-#define MRSH_ARRAY_H
+#ifndef LSH_PUBLIC_ARRAY_H
+#define LSH_PUBLIC_ARRAY_H
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <sys/types.h>
 
-struct mrsh_array {
+struct lsh_array {
 	void **data;
 	size_t len, cap;
 };
 
-bool mrsh_array_reserve(struct mrsh_array *array, size_t size);
-ssize_t mrsh_array_add(struct mrsh_array *array, void *value);
-void mrsh_array_remove(struct mrsh_array *array, size_t index);
-void mrsh_array_finish(struct mrsh_array *array);
+bool lsh_array_reserve(struct lsh_array *array, size_t size);
+ssize_t lsh_array_add(struct lsh_array *array, void *value);
+void lsh_array_remove(struct lsh_array *array, size_t index);
+void lsh_array_finish(struct lsh_array *array);
 
 #endif

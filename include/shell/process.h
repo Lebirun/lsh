@@ -6,9 +6,9 @@
 #include <sys/types.h>
 
 
-struct mrsh_process {
+struct lsh_process {
 	pid_t pid;
-	struct mrsh_state *state;
+	struct lsh_state *state;
 	bool stopped;
 	bool terminated;
 	int stat; 
@@ -16,12 +16,12 @@ struct mrsh_process {
 };
 
 
-struct mrsh_process *process_create(struct mrsh_state *state, pid_t pid);
-void process_destroy(struct mrsh_process *process);
+struct lsh_process *process_create(struct lsh_state *state, pid_t pid);
+void process_destroy(struct lsh_process *process);
 
-int process_poll(struct mrsh_process *process);
+int process_poll(struct lsh_process *process);
 
 
-void update_process(struct mrsh_state *state, pid_t pid, int stat);
+void update_process(struct lsh_state *state, pid_t pid, int stat);
 
 #endif

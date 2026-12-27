@@ -3,23 +3,23 @@
 
 #include <stdbool.h>
 
-struct mrsh_state;
-struct mrsh_program;
+struct lsh_state;
+struct lsh_program;
 
 
-#define MRSH_NSIG 64
+#define LSH_NSIG 64
 
-enum mrsh_trap_action {
-	MRSH_TRAP_DEFAULT, 
-	MRSH_TRAP_IGNORE, 
-	MRSH_TRAP_CATCH,
+enum lsh_trap_action {
+	LSH_TRAP_DEFAULT,
+	LSH_TRAP_IGNORE,
+	LSH_TRAP_CATCH,
 };
 
-bool set_trap(struct mrsh_state *state, int sig, enum mrsh_trap_action action,
-	struct mrsh_program *program);
-bool set_job_control_traps(struct mrsh_state *state, bool enabled);
-bool reset_caught_traps(struct mrsh_state *state);
-bool run_pending_traps(struct mrsh_state *state);
-bool run_exit_trap(struct mrsh_state *state);
+bool set_trap(struct lsh_state *state, int sig, enum lsh_trap_action action,
+	struct lsh_program *program);
+bool set_job_control_traps(struct lsh_state *state, bool enabled);
+bool reset_caught_traps(struct lsh_state *state);
+bool run_pending_traps(struct lsh_state *state);
+bool run_exit_trap(struct lsh_state *state);
 
 #endif

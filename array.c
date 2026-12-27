@@ -5,7 +5,7 @@
 
 #define INITIAL_SIZE 2
 
-bool mrsh_array_reserve(struct mrsh_array *array, size_t new_cap) {
+bool lsh_array_reserve(struct lsh_array *array, size_t new_cap) {
 	void *new_data;
 
 	if (array->cap >= new_cap) {
@@ -21,7 +21,7 @@ bool mrsh_array_reserve(struct mrsh_array *array, size_t new_cap) {
 	return true;
 }
 
-ssize_t mrsh_array_add(struct mrsh_array *array, void *value) {
+ssize_t lsh_array_add(struct lsh_array *array, void *value) {
 	size_t new_cap;
 	size_t i;
 
@@ -32,7 +32,7 @@ ssize_t mrsh_array_add(struct mrsh_array *array, void *value) {
 		if (new_cap < INITIAL_SIZE) {
 			new_cap = INITIAL_SIZE;
 		}
-		if (!mrsh_array_reserve(array, new_cap)) {
+		if (!lsh_array_reserve(array, new_cap)) {
 			return -1;
 		}
 	}
@@ -43,7 +43,7 @@ ssize_t mrsh_array_add(struct mrsh_array *array, void *value) {
 	return i;
 }
 
-void mrsh_array_remove(struct mrsh_array *array, size_t index) {
+void lsh_array_remove(struct lsh_array *array, size_t index) {
 	void *new_data;
 	size_t new_cap;
 
@@ -54,7 +54,7 @@ void mrsh_array_remove(struct mrsh_array *array, size_t index) {
 	}
 	array->len--;
 	if (array->len == 0) {
-		mrsh_array_finish(array);
+		lsh_array_finish(array);
 		return;
 	}
 	if (array->cap <= INITIAL_SIZE || array->len > array->cap / 4) {
@@ -68,7 +68,7 @@ void mrsh_array_remove(struct mrsh_array *array, size_t index) {
 	}
 }
 
-void mrsh_array_finish(struct mrsh_array *array) {
+void lsh_array_finish(struct lsh_array *array) {
 	free(array->data);
 	array->data = NULL;
 	array->cap = array->len = 0;

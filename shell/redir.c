@@ -8,9 +8,9 @@
 #include <sys/param.h>
 #include "shell/redir.h"
 
-static ssize_t write_here_document_line(int fd, struct mrsh_word *line,
+static ssize_t write_here_document_line(int fd, struct lsh_word *line,
 		ssize_t max_size) {
-	char *line_str = mrsh_word_str(line);
+	char *line_str = lsh_word_str(line);
 	size_t line_len = strlen(line_str);
 	size_t write_len = line_len + 1; 
 	if (max_size >= 0 && write_len > (size_t)max_size) {
@@ -37,7 +37,7 @@ err_write:
 	return -1;
 }
 
-static int create_here_document_fd(const struct mrsh_array *lines) {
+static int create_here_document_fd(const struct lsh_array *lines) {
 	int fds[2];
 	if (pipe(fds) != 0) {
 		perror("pipe");
@@ -50,7 +50,7 @@ static int create_here_document_fd(const struct mrsh_array *lines) {
 	bool more = false;
 	size_t i;
 	for (i = 0; i < lines->len; ++i) {
-		struct mrsh_word *line = lines->data[i];
+		struct lsh_word *line = lines->data[i];
 		ssize_t n = write_here_document_line(fds[1], line, remaining);
 		if (n < 0) {
 			close(fds[0]);
@@ -78,7 +78,7 @@ static int create_here_document_fd(const struct mrsh_array *lines) {
 		close(fds[0]);
 
 		for (; i < lines->len; ++i) {
-			struct mrsh_word *line = lines->data[i];
+			struct lsh_word *line = lines->data[i];
 			ssize_t n = write_here_document_line(fds[1], line, -1);
 			if (n < 0) {
 				close(fds[1]);
@@ -108,44 +108,44 @@ static int parse_fd(const char *str) {
 	return fd;
 }
 
-int process_redir(const struct mrsh_io_redirect *redir, int *redir_fd) {
+int process_redir(const struct lsh_io_redirect *redir, int *redir_fd) {
 	
-	char *filename = mrsh_word_str(redir->name);
+	char *filename = lsh_word_str(redir->name);
 
 	int fd = -1, default_redir_fd = -1;
 	errno = 0;
 	switch (redir->op) {
-	case MRSH_IO_LESS: 
+	case LSH_IO_LESS:
 		fd = open(filename, O_CLOEXEC | O_RDONLY);
 		default_redir_fd = STDIN_FILENO;
 		break;
-	case MRSH_IO_GREAT: 
-	case MRSH_IO_CLOBBER: 
+	case LSH_IO_GREAT:
+	case LSH_IO_CLOBBER:
 		fd = open(filename,
 			O_CLOEXEC | O_WRONLY | O_CREAT | O_TRUNC, 0644);
 		default_redir_fd = STDOUT_FILENO;
 		break;
-	case MRSH_IO_DGREAT: 
+	case LSH_IO_DGREAT:
 		fd = open(filename,
 			O_CLOEXEC | O_WRONLY | O_CREAT | O_APPEND, 0644);
 		default_redir_fd = STDOUT_FILENO;
 		break;
-	case MRSH_IO_LESSAND: 
+	case LSH_IO_LESSAND:
 		
 		fd = parse_fd(filename);
 		default_redir_fd = STDIN_FILENO;
 		break;
-	case MRSH_IO_GREATAND: 
+	case LSH_IO_GREATAND:
 		
 		fd = parse_fd(filename);
 		default_redir_fd = STDOUT_FILENO;
 		break;
-	case MRSH_IO_LESSGREAT: 
+	case LSH_IO_LESSGREAT:
 		fd = open(filename, O_CLOEXEC | O_RDWR | O_CREAT, 0644);
 		default_redir_fd = STDIN_FILENO;
 		break;
-	case MRSH_IO_DLESS: 
-	case MRSH_IO_DLESSDASH: 
+	case LSH_IO_DLESS:
+	case LSH_IO_DLESSDASH:
 		fd = create_here_document_fd(&redir->here_document);
 		default_redir_fd = STDIN_FILENO;
 		break;

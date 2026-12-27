@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "builtin.h"
-#include "mrsh_getopt.h"
+#include "lsh_getopt.h"
 #include "shell/shell.h"
 #include "shell/trap.h"
 
@@ -106,9 +106,9 @@ static const char *sig_str(int sig) {
 	return sig_names[sig];
 }
 
-static void print_traps(struct mrsh_state *state) {
-	struct mrsh_state_priv *priv;
-	struct mrsh_trap *trap;
+static void print_traps(struct lsh_state *state) {
+	struct lsh_state_priv *priv;
+	struct lsh_trap *trap;
 	char *cmd;
 
 	priv = state_get_priv(state);
@@ -116,14 +116,14 @@ static void print_traps(struct mrsh_state *state) {
 	while (trap != NULL) {
 		printf("trap -- ");
 		switch (trap->action) {
-		case MRSH_TRAP_DEFAULT:
+		case LSH_TRAP_DEFAULT:
 			printf("-");
 			break;
-		case MRSH_TRAP_IGNORE:
+		case LSH_TRAP_IGNORE:
 			printf("''");
 			break;
-		case MRSH_TRAP_CATCH:
-			cmd = mrsh_node_format(&trap->program->node);
+		case LSH_TRAP_CATCH:
+			cmd = lsh_node_format(&trap->program->node);
 			print_escaped(cmd);
 			free(cmd);
 			break;
@@ -133,86 +133,86 @@ static void print_traps(struct mrsh_state *state) {
 	}
 }
 
-int builtin_trap(struct mrsh_state *state, int argc, char *argv[]) {
+int builtin_trap(struct lsh_state *state, int argc, char *argv[]) {
 	const char *action_str;
-	enum mrsh_trap_action action;
-	struct mrsh_program *program;
-	struct mrsh_program *trap_program;
-	struct mrsh_parser *parser;
-	struct mrsh_position err_pos;
+	enum lsh_trap_action action;
+	struct lsh_program *program;
+	struct lsh_program *trap_program;
+	struct lsh_parser *parser;
+	struct lsh_position err_pos;
 	const char *err_msg;
 	int sig;
 	int i;
 
-	_mrsh_optind = 0;
-	if (_mrsh_getopt(argc, argv, ":") != -1) {
-		fprintf(stderr, "trap: unknown option -- %c\n", _mrsh_optopt);
+	_lsh_optind = 0;
+	if (_lsh_getopt(argc, argv, ":") != -1) {
+		fprintf(stderr, "trap: unknown option -- %c\n", _lsh_optopt);
 		fprintf(stderr, trap_usage);
 		return 1;
 	}
-	if (_mrsh_optind == argc) {
+	if (_lsh_optind == argc) {
 		print_traps(state);
 		return 0;
 	}
 
-	if (is_decimal_str(argv[_mrsh_optind])) {
+	if (is_decimal_str(argv[_lsh_optind])) {
 		action_str = "-";
 	} else {
-		action_str = argv[_mrsh_optind];
-		_mrsh_optind++;
+		action_str = argv[_lsh_optind];
+		_lsh_optind++;
 	}
 
 	program = NULL;
 	if (action_str[0] == '\0') {
-		action = MRSH_TRAP_IGNORE;
+		action = LSH_TRAP_IGNORE;
 	} else if (strcmp(action_str, "-") == 0) {
-		action = MRSH_TRAP_DEFAULT;
+		action = LSH_TRAP_DEFAULT;
 	} else {
-		action = MRSH_TRAP_CATCH;
+		action = LSH_TRAP_CATCH;
 
-		parser = mrsh_parser_with_data(action_str, strlen(action_str));
+		parser = lsh_parser_with_data(action_str, strlen(action_str));
 		if (parser == NULL) {
 			return 1;
 		}
-		program = mrsh_parse_program(parser);
+		program = lsh_parse_program(parser);
 
-		err_msg = mrsh_parser_error(parser, &err_pos);
+		err_msg = lsh_parser_error(parser, &err_pos);
 		if (err_msg != NULL) {
 			fprintf(stderr, "trap: %d:%d: %s\n",
 				err_pos.line, err_pos.column, err_msg);
-			mrsh_parser_destroy(parser);
-			mrsh_program_destroy(program);
+			lsh_parser_destroy(parser);
+			lsh_program_destroy(program);
 			return 1;
 		}
-		mrsh_parser_destroy(parser);
+		lsh_parser_destroy(parser);
 	}
 
-	for (i = _mrsh_optind; i < argc; i++) {
+	for (i = _lsh_optind; i < argc; i++) {
 		sig = parse_sig(argv[i]);
 		if (sig < 0) {
-			mrsh_program_destroy(program);
+			lsh_program_destroy(program);
 			return 1;
 		}
 		if (sig == SIGKILL || sig == SIGSTOP) {
 			fprintf(stderr, "trap: setting a trap for SIGKILL or SIGSTOP "
 				"produces undefined results\n");
-			mrsh_program_destroy(program);
+			lsh_program_destroy(program);
 			return 1;
 		}
 
 		trap_program = program;
 		if (program != NULL && i + 1 < argc) {
-			trap_program = mrsh_program_copy(program);
+			trap_program = lsh_program_copy(program);
 		} else {
 			program = NULL;
 		}
 		if (!set_trap(state, sig, action, trap_program)) {
-			mrsh_program_destroy(trap_program);
-			mrsh_program_destroy(program);
+			lsh_program_destroy(trap_program);
+			lsh_program_destroy(program);
 			return 1;
 		}
 	}
 
-	mrsh_program_destroy(program);
+	lsh_program_destroy(program);
 	return 0;
 }

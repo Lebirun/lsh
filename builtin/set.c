@@ -20,27 +20,27 @@ static const char set_usage[] =
 struct option_map {
 	const char *name;
 	char short_name;
-	enum mrsh_option value;
+	enum lsh_option value;
 };
 
 static const struct option_map options[] = {
-	{ "allexport", 'a', MRSH_OPT_ALLEXPORT },
-	{ "notify", 'b', MRSH_OPT_NOTIFY },
-	{ "noclobber", 'C', MRSH_OPT_NOCLOBBER },
-	{ "errexit", 'e', MRSH_OPT_ERREXIT },
-	{ "noglob", 'f', MRSH_OPT_NOGLOB },
-	{ NULL, 'h', MRSH_OPT_PRELOOKUP },
-	{ "monitor", 'm', MRSH_OPT_MONITOR },
-	{ "noexec", 'n', MRSH_OPT_NOEXEC },
-	{ "ignoreeof", 0, MRSH_OPT_IGNOREEOF },
-	{ "nolog", 0, MRSH_OPT_NOLOG },
-	{ "vi", 0, MRSH_OPT_VI },
-	{ "nounset", 'u', MRSH_OPT_NOUNSET },
-	{ "verbose", 'v', MRSH_OPT_VERBOSE },
-	{ "xtrace", 'x', MRSH_OPT_XTRACE },
+	{ "allexport", 'a', LSH_OPT_ALLEXPORT },
+	{ "notify", 'b', LSH_OPT_NOTIFY },
+	{ "noclobber", 'C', LSH_OPT_NOCLOBBER },
+	{ "errexit", 'e', LSH_OPT_ERREXIT },
+	{ "noglob", 'f', LSH_OPT_NOGLOB },
+	{ NULL, 'h', LSH_OPT_PRELOOKUP },
+	{ "monitor", 'm', LSH_OPT_MONITOR },
+	{ "noexec", 'n', LSH_OPT_NOEXEC },
+	{ "ignoreeof", 0, LSH_OPT_IGNOREEOF },
+	{ "nolog", 0, LSH_OPT_NOLOG },
+	{ "vi", 0, LSH_OPT_VI },
+	{ "nounset", 'u', LSH_OPT_NOUNSET },
+	{ "verbose", 'v', LSH_OPT_VERBOSE },
+	{ "xtrace", 'x', LSH_OPT_XTRACE },
 };
 
-const char *state_get_options(struct mrsh_state *state) {
+const char *state_get_options(struct lsh_state *state) {
 	static char opts[sizeof(options) / sizeof(options[0]) + 1];
 	int i = 0;
 	for (size_t j = 0; j < sizeof(options) / sizeof(options[0]); ++j) {
@@ -53,7 +53,7 @@ const char *state_get_options(struct mrsh_state *state) {
 	return opts;
 }
 
-static void print_options(struct mrsh_state *state) {
+static void print_options(struct lsh_state *state) {
 	for (size_t j = 0; j < sizeof(options) / sizeof(options[0]); ++j) {
 		if (options[j].name != NULL) {
 			printf("set %co %s\n",
@@ -100,8 +100,8 @@ static void argv_free(int argc, char **argv) {
 	free(argv);
 }
 
-static void frame_argv_release(struct mrsh_call_frame *frame) {
-	struct mrsh_call_frame_priv *priv;
+static void frame_argv_release(struct lsh_call_frame *frame) {
+	struct lsh_call_frame_priv *priv;
 
 	priv = call_frame_get_priv(frame);
 	if (priv->owns_argv) {
@@ -112,9 +112,9 @@ static void frame_argv_release(struct mrsh_call_frame *frame) {
 	priv->owns_argv = false;
 }
 
-static void frame_argv_adopt(struct mrsh_call_frame *frame, int argc,
+static void frame_argv_adopt(struct lsh_call_frame *frame, int argc,
 		char **argv) {
-	struct mrsh_call_frame_priv *priv;
+	struct lsh_call_frame_priv *priv;
 
 	priv = call_frame_get_priv(frame);
 	frame->argc = argc;
@@ -122,8 +122,8 @@ static void frame_argv_adopt(struct mrsh_call_frame *frame, int argc,
 	priv->owns_argv = true;
 }
 
-static void frame_argv_borrow_initial(struct mrsh_state *state, char *argv0) {
-	struct mrsh_state_priv *priv;
+static void frame_argv_borrow_initial(struct lsh_state *state, char *argv0) {
+	struct lsh_state_priv *priv;
 
 	priv = state_get_priv(state);
 	priv->initial_argv[0] = argv0;
@@ -133,12 +133,12 @@ static void frame_argv_borrow_initial(struct mrsh_state *state, char *argv0) {
 	priv->initial_frame.owns_argv = false;
 }
 
-static int set(struct mrsh_state *state, int argc, char *argv[],
-		struct mrsh_init_args *init_args, uint32_t *populated_opts) {
+static int set(struct lsh_state *state, int argc, char *argv[],
+		struct lsh_init_args *init_args, uint32_t *populated_opts) {
 	if (argc == 1 && init_args == NULL) {
 		size_t count;
-		struct mrsh_collect_var *vars = collect_vars(
-			state, MRSH_VAR_ATTRIB_NONE, &count);
+		struct lsh_collect_var *vars = collect_vars(
+			state, LSH_VAR_ATTRIB_NONE, &count);
 		for (size_t i = 0; i < count; ++i) {
 			printf("%s=", vars[i].key);
 			print_escaped(vars[i].value);
@@ -245,15 +245,15 @@ out:
 	return 0;
 }
 
-int builtin_set(struct mrsh_state *state, int argc, char *argv[]) {
+int builtin_set(struct lsh_state *state, int argc, char *argv[]) {
 	uint32_t populated_opts = 0;
 	int ret = set(state, argc, argv, NULL, &populated_opts);
 	if (ret != 0) {
 		return ret;
 	}
 
-	if (populated_opts & MRSH_OPT_MONITOR) {
-		if (!mrsh_set_job_control(state, state->options & MRSH_OPT_MONITOR)) {
+	if (populated_opts & LSH_OPT_MONITOR) {
+		if (!lsh_set_job_control(state, state->options & LSH_OPT_MONITOR)) {
 			return 1;
 		}
 	}
@@ -261,9 +261,9 @@ int builtin_set(struct mrsh_state *state, int argc, char *argv[]) {
 	return 0;
 }
 
-int mrsh_process_args(struct mrsh_state *state, struct mrsh_init_args *init_args,
+int lsh_process_args(struct lsh_state *state, struct lsh_init_args *init_args,
 		int argc, char *argv[]) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
+	struct lsh_state_priv *priv = state_get_priv(state);
 
 	uint32_t populated_opts = 0;
 	int ret = set(state, argc, argv, init_args, &populated_opts);
@@ -273,8 +273,8 @@ int mrsh_process_args(struct mrsh_state *state, struct mrsh_init_args *init_args
 
 	state->interactive = isatty(priv->term_fd) &&
 		init_args->command_str == NULL && init_args->command_file == NULL;
-	if (state->interactive && !(populated_opts & MRSH_OPT_MONITOR)) {
-		state->options |= MRSH_OPT_MONITOR;
+	if (state->interactive && !(populated_opts & LSH_OPT_MONITOR)) {
+		state->options |= LSH_OPT_MONITOR;
 	}
 
 	return 0;

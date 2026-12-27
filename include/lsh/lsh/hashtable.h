@@ -1,31 +1,31 @@
-#ifndef MRSH_HASHTABLE_H
-#define MRSH_HASHTABLE_H
+#ifndef LSH_PUBLIC_HASHTABLE_H
+#define LSH_PUBLIC_HASHTABLE_H
 
 #include <stddef.h>
 
-struct mrsh_hashtable_entry {
-	struct mrsh_hashtable_entry *next;
+struct lsh_hashtable_entry {
+	struct lsh_hashtable_entry *next;
 	unsigned int hash;
 	char *key;
 	void *value;
 };
 
-struct mrsh_hashtable {
-	struct mrsh_hashtable_entry **buckets;
+struct lsh_hashtable {
+	struct lsh_hashtable_entry **buckets;
 	size_t buckets_len;
 	size_t len;
 };
 
-typedef void (*mrsh_hashtable_iterator_func)(const char *key, void *value,
+typedef void (*lsh_hashtable_iterator_func)(const char *key, void *value,
 	void *user_data);
 
-void mrsh_hashtable_finish(struct mrsh_hashtable *table);
-void *mrsh_hashtable_get(struct mrsh_hashtable *table, const char *key);
-void *mrsh_hashtable_set(struct mrsh_hashtable *table, const char *key,
+void lsh_hashtable_finish(struct lsh_hashtable *table);
+void *lsh_hashtable_get(struct lsh_hashtable *table, const char *key);
+void *lsh_hashtable_set(struct lsh_hashtable *table, const char *key,
 	void *value);
-void *mrsh_hashtable_del(struct mrsh_hashtable *table, const char *key);
+void *lsh_hashtable_del(struct lsh_hashtable *table, const char *key);
 
-void mrsh_hashtable_for_each(struct mrsh_hashtable *table,
-	mrsh_hashtable_iterator_func iterator, void *user_data);
+void lsh_hashtable_for_each(struct lsh_hashtable *table,
+	lsh_hashtable_iterator_func iterator, void *user_data);
 
 #endif

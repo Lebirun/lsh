@@ -7,8 +7,8 @@
 
 static const char shift_usage[] = "usage: shift [n]\n";
 
-int builtin_shift(struct mrsh_state *state, int argc, char *argv[]) {
-	struct mrsh_call_frame *frame = state->frame;
+int builtin_shift(struct lsh_state *state, int argc, char *argv[]) {
+	struct lsh_call_frame *frame = state->frame;
 	long n = 1;
 	char *endptr;
 	int i;

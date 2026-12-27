@@ -12,9 +12,9 @@
 #include "shell/task.h"
 #include "shell/trap.h"
 
-static int run_subshell(struct mrsh_context *ctx, struct mrsh_array *array) {
-	struct mrsh_state_priv *priv = state_get_priv(ctx->state);
-	struct mrsh_process *proc;
+static int run_subshell(struct lsh_context *ctx, struct lsh_array *array) {
+	struct lsh_state_priv *priv = state_get_priv(ctx->state);
+	struct lsh_process *proc;
 	pid_t pid;
 	int ret;
 
@@ -27,7 +27,7 @@ static int run_subshell(struct mrsh_context *ctx, struct mrsh_array *array) {
 
 		reset_caught_traps(ctx->state);
 
-		if (!(ctx->state->options & MRSH_OPT_MONITOR)) {
+		if (!(ctx->state->options & LSH_OPT_MONITOR)) {
 			
 			int fd = open("/dev/null", O_CLOEXEC | O_RDONLY);
 			if (fd < 0) {
@@ -58,7 +58,7 @@ static int run_subshell(struct mrsh_context *ctx, struct mrsh_array *array) {
 	return ret;
 }
 
-static int run_if_clause(struct mrsh_context *ctx, struct mrsh_if_clause *ic) {
+static int run_if_clause(struct lsh_context *ctx, struct lsh_if_clause *ic) {
 	int ret = run_command_list_array(ctx, &ic->condition);
 	if (ret < 0) {
 		return ret;
@@ -74,8 +74,8 @@ static int run_if_clause(struct mrsh_context *ctx, struct mrsh_if_clause *ic) {
 	}
 }
 
-static int run_loop_clause(struct mrsh_context *ctx, struct mrsh_loop_clause *lc) {
-	struct mrsh_call_frame_priv *frame_priv =
+static int run_loop_clause(struct lsh_context *ctx, struct lsh_loop_clause *lc) {
+	struct lsh_call_frame_priv *frame_priv =
 		call_frame_get_priv(ctx->state->frame);
 	int loop_num = ++frame_priv->nloops;
 
@@ -90,10 +90,10 @@ static int run_loop_clause(struct mrsh_context *ctx, struct mrsh_loop_clause *lc
 
 		bool break_loop;
 		switch (lc->type) {
-		case MRSH_LOOP_WHILE:
+		case LSH_LOOP_WHILE:
 			break_loop = ret > 0;
 			break;
-		case MRSH_LOOP_UNTIL:
+		case LSH_LOOP_UNTIL:
 			break_loop = ret == 0;
 			break;
 		}
@@ -116,13 +116,13 @@ interrupt:
 			break;
 		}
 		switch (frame_priv->branch_control) {
-		case MRSH_BRANCH_BREAK:
-		case MRSH_BRANCH_RETURN:
-		case MRSH_BRANCH_EXIT:
+		case LSH_BRANCH_BREAK:
+		case LSH_BRANCH_RETURN:
+		case LSH_BRANCH_EXIT:
 			break_loop = true;
 			loop_ret = 0;
 			break;
-		case MRSH_BRANCH_CONTINUE:
+		case LSH_BRANCH_CONTINUE:
 			break;
 		}
 		if (break_loop) {
@@ -134,12 +134,12 @@ interrupt:
 	return loop_ret;
 }
 
-static int run_for_clause(struct mrsh_context *ctx, struct mrsh_for_clause *fc) {
-	struct mrsh_call_frame_priv *frame_priv =
+static int run_for_clause(struct lsh_context *ctx, struct lsh_for_clause *fc) {
+	struct lsh_call_frame_priv *frame_priv =
 		call_frame_get_priv(ctx->state->frame);
 	int loop_num;
-	struct mrsh_array fields;
-	struct mrsh_word *word;
+	struct lsh_array fields;
+	struct lsh_word *word;
 	int loop_ret;
 	int ret;
 	bool break_loop;
@@ -165,8 +165,8 @@ static int run_for_clause(struct mrsh_context *ctx, struct mrsh_for_clause *fc) 
 			break;
 		}
 
-		mrsh_env_set(ctx->state, fc->name, fields.data[word_index],
-			MRSH_VAR_ATTRIB_NONE);
+		lsh_env_set(ctx->state, fc->name, fields.data[word_index],
+			LSH_VAR_ATTRIB_NONE);
 		word_index++;
 
 		loop_ret = run_command_list_array(ctx, &fc->body);
@@ -185,13 +185,13 @@ interrupt:
 		}
 		break_loop = false;
 		switch (frame_priv->branch_control) {
-		case MRSH_BRANCH_BREAK:
-		case MRSH_BRANCH_RETURN:
-		case MRSH_BRANCH_EXIT:
+		case LSH_BRANCH_BREAK:
+		case LSH_BRANCH_RETURN:
+		case LSH_BRANCH_EXIT:
 			break_loop = true;
 			loop_ret = 0;
 			break;
-		case MRSH_BRANCH_CONTINUE:
+		case LSH_BRANCH_CONTINUE:
 			break;
 		}
 		if (break_loop) {
@@ -203,32 +203,32 @@ cleanup:
 	for (i = 0; i < fields.len; i++) {
 		free(fields.data[i]);
 	}
-	mrsh_array_finish(&fields);
+	lsh_array_finish(&fields);
 
 	--frame_priv->nloops;
 	return loop_ret;
 }
 
-static int run_case_clause(struct mrsh_context *ctx, struct mrsh_case_clause *cc) {
-	struct mrsh_word *word = mrsh_word_copy(cc->word);
+static int run_case_clause(struct lsh_context *ctx, struct lsh_case_clause *cc) {
+	struct lsh_word *word = lsh_word_copy(cc->word);
 	expand_tilde(ctx->state, &word, false);
 	int ret = run_word(ctx, &word);
 	if (ret < 0) {
-		mrsh_word_destroy(word);
+		lsh_word_destroy(word);
 		return ret;
 	}
-	char *word_str = mrsh_word_str(word);
-	mrsh_word_destroy(word);
+	char *word_str = lsh_word_str(word);
+	lsh_word_destroy(word);
 
 	int case_ret = 0;
 	for (size_t i = 0; i < cc->items.len; ++i) {
-		struct mrsh_case_item *ci = cc->items.data[i];
+		struct lsh_case_item *ci = cc->items.data[i];
 
 		bool selected = false;
 		for (size_t j = 0; j < ci->patterns.len; ++j) {
 			
-			struct mrsh_word **word_ptr =
-				(struct mrsh_word **)&ci->patterns.data[j];
+			struct lsh_word **word_ptr =
+				(struct lsh_word **)&ci->patterns.data[j];
 			expand_tilde(ctx->state, word_ptr, false);
 			int ret = run_word(ctx, word_ptr);
 			if (ret < 0) {
@@ -239,7 +239,7 @@ static int run_case_clause(struct mrsh_context *ctx, struct mrsh_case_clause *cc
 				selected = fnmatch(pattern, word_str, 0) == 0;
 				free(pattern);
 			} else {
-				char *str = mrsh_word_str(*word_ptr);
+				char *str = lsh_word_str(*word_ptr);
 				selected = strcmp(str, word_str) == 0;
 				free(str);
 			}
@@ -258,65 +258,65 @@ static int run_case_clause(struct mrsh_context *ctx, struct mrsh_case_clause *cc
 	return case_ret;
 }
 
-static int run_function_definition(struct mrsh_context *ctx,
-		struct mrsh_function_definition *fnd) {
-	struct mrsh_state_priv *priv = state_get_priv(ctx->state);
+static int run_function_definition(struct lsh_context *ctx,
+		struct lsh_function_definition *fnd) {
+	struct lsh_state_priv *priv = state_get_priv(ctx->state);
 
-	struct mrsh_function *fn = calloc(1, sizeof(struct mrsh_function));
-	fn->body = mrsh_command_copy(fnd->body);
-	struct mrsh_function *old_fn =
-		mrsh_hashtable_set(&priv->functions, fnd->name, fn);
+	struct lsh_function *fn = calloc(1, sizeof(struct lsh_function));
+	fn->body = lsh_command_copy(fnd->body);
+	struct lsh_function *old_fn =
+		lsh_hashtable_set(&priv->functions, fnd->name, fn);
 	function_destroy(old_fn);
 	return 0;
 }
 
-int run_command(struct mrsh_context *ctx, struct mrsh_command *cmd) {
+int run_command(struct lsh_context *ctx, struct lsh_command *cmd) {
 	switch (cmd->type) {
-	case MRSH_SIMPLE_COMMAND:;
-		struct mrsh_simple_command *sc = mrsh_command_get_simple_command(cmd);
+	case LSH_SIMPLE_COMMAND:;
+		struct lsh_simple_command *sc = lsh_command_get_simple_command(cmd);
 		return run_simple_command(ctx, sc);
-	case MRSH_BRACE_GROUP:;
-		struct mrsh_brace_group *bg = mrsh_command_get_brace_group(cmd);
+	case LSH_BRACE_GROUP:;
+		struct lsh_brace_group *bg = lsh_command_get_brace_group(cmd);
 		return run_command_list_array(ctx, &bg->body);
-	case MRSH_SUBSHELL:;
-		struct mrsh_subshell *s = mrsh_command_get_subshell(cmd);
+	case LSH_SUBSHELL:;
+		struct lsh_subshell *s = lsh_command_get_subshell(cmd);
 		return run_subshell(ctx, &s->body);
-	case MRSH_IF_CLAUSE:;
-		struct mrsh_if_clause *ic = mrsh_command_get_if_clause(cmd);
+	case LSH_IF_CLAUSE:;
+		struct lsh_if_clause *ic = lsh_command_get_if_clause(cmd);
 		return run_if_clause(ctx, ic);
-	case MRSH_LOOP_CLAUSE:;
-		struct mrsh_loop_clause *lc = mrsh_command_get_loop_clause(cmd);
+	case LSH_LOOP_CLAUSE:;
+		struct lsh_loop_clause *lc = lsh_command_get_loop_clause(cmd);
 		return run_loop_clause(ctx, lc);
-	case MRSH_FOR_CLAUSE:;
-		struct mrsh_for_clause *fc = mrsh_command_get_for_clause(cmd);
+	case LSH_FOR_CLAUSE:;
+		struct lsh_for_clause *fc = lsh_command_get_for_clause(cmd);
 		return run_for_clause(ctx, fc);
-	case MRSH_CASE_CLAUSE:;
-		struct mrsh_case_clause *cc =
-			mrsh_command_get_case_clause(cmd);
+	case LSH_CASE_CLAUSE:;
+		struct lsh_case_clause *cc =
+			lsh_command_get_case_clause(cmd);
 		return run_case_clause(ctx, cc);
-	case MRSH_FUNCTION_DEFINITION:;
-		struct mrsh_function_definition *fnd =
-			mrsh_command_get_function_definition(cmd);
+	case LSH_FUNCTION_DEFINITION:;
+		struct lsh_function_definition *fnd =
+			lsh_command_get_function_definition(cmd);
 		return run_function_definition(ctx, fnd);
 	}
 	abort();
 }
 
-int run_and_or_list(struct mrsh_context *ctx, struct mrsh_and_or_list *and_or_list) {
+int run_and_or_list(struct lsh_context *ctx, struct lsh_and_or_list *and_or_list) {
 	switch (and_or_list->type) {
-	case MRSH_AND_OR_LIST_PIPELINE:;
-		struct mrsh_pipeline *pl = mrsh_and_or_list_get_pipeline(and_or_list);
+	case LSH_AND_OR_LIST_PIPELINE:;
+		struct lsh_pipeline *pl = lsh_and_or_list_get_pipeline(and_or_list);
 		return run_pipeline(ctx, pl);
-	case MRSH_AND_OR_LIST_BINOP:;
-		struct mrsh_binop *binop = mrsh_and_or_list_get_binop(and_or_list);
+	case LSH_AND_OR_LIST_BINOP:;
+		struct lsh_binop *binop = lsh_and_or_list_get_binop(and_or_list);
 		int left_status = run_and_or_list(ctx, binop->left);
 		switch (binop->type) {
-		case MRSH_BINOP_AND:
+		case LSH_BINOP_AND:
 			if (left_status != 0) {
 				return left_status;
 			}
 			break;
-		case MRSH_BINOP_OR:
+		case LSH_BINOP_OR:
 			if (left_status == 0) {
 				return 0;
 			}
@@ -328,25 +328,25 @@ int run_and_or_list(struct mrsh_context *ctx, struct mrsh_and_or_list *and_or_li
 }
 
 
-static struct mrsh_process *init_async_child(struct mrsh_context *ctx, pid_t pid) {
-	struct mrsh_process *proc = process_create(ctx->state, pid);
+static struct lsh_process *init_async_child(struct lsh_context *ctx, pid_t pid) {
+	struct lsh_process *proc = process_create(ctx->state, pid);
 
-	if (ctx->state->options & MRSH_OPT_MONITOR) {
+	if (ctx->state->options & LSH_OPT_MONITOR) {
 		job_add_process(ctx->job, proc);
 	}
 
 	return proc;
 }
 
-int run_command_list_array(struct mrsh_context *ctx, struct mrsh_array *array) {
-	struct mrsh_state *state = ctx->state;
-	struct mrsh_state_priv *priv = state_get_priv(state);
+int run_command_list_array(struct lsh_context *ctx, struct lsh_array *array) {
+	struct lsh_state *state = ctx->state;
+	struct lsh_state_priv *priv = state_get_priv(state);
 
 	int ret = 0;
 	for (size_t i = 0; i < array->len; ++i) {
-		struct mrsh_command_list *list = array->data[i];
+		struct lsh_command_list *list = array->data[i];
 		if (list->ampersand) {
-			struct mrsh_context child_ctx = *ctx;
+			struct lsh_context child_ctx = *ctx;
 			child_ctx.background = true;
 			if (child_ctx.job == NULL) {
 				child_ctx.job = job_create(state, &list->node);
@@ -361,11 +361,11 @@ int run_command_list_array(struct mrsh_context *ctx, struct mrsh_array *array) {
 				priv->child = true;
 
 				init_async_child(&child_ctx, getpid());
-				if (state->options & MRSH_OPT_MONITOR) {
+				if (state->options & LSH_OPT_MONITOR) {
 					init_job_child_process(state);
 				}
 
-				if (!(state->options & MRSH_OPT_MONITOR)) {
+				if (!(state->options & LSH_OPT_MONITOR)) {
 					
 					int fd = open("/dev/null", O_CLOEXEC | O_RDONLY);
 					if (fd < 0) {
@@ -402,8 +402,8 @@ int run_command_list_array(struct mrsh_context *ctx, struct mrsh_array *array) {
 	return ret;
 }
 
-static void show_job(struct mrsh_job *job, struct mrsh_job *current,
-		struct mrsh_job *previous, bool r) {
+static void show_job(struct lsh_job *job, struct lsh_job *current,
+		struct lsh_job *previous, bool r) {
 	char curprev = ' ';
 	char *cmd;
 
@@ -412,27 +412,27 @@ static void show_job(struct mrsh_job *job, struct mrsh_job *current,
 	} else if (job == previous) {
 		curprev = '-';
 	}
-	cmd = job->node ? mrsh_node_format(job->node) : strdup("");
+	cmd = job->node ? lsh_node_format(job->node) : strdup("");
 	fprintf(stderr, "[%d] %c %s %s\n", job->job_id, curprev,
 		job_state_str(job, r), cmd);
 	free(cmd);
 }
 
-void mrsh_destroy_terminated_jobs(struct mrsh_state *state) {
-	struct mrsh_state_priv *priv = state_get_priv(state);
+void lsh_destroy_terminated_jobs(struct lsh_state *state) {
+	struct lsh_state_priv *priv = state_get_priv(state);
 
-	struct mrsh_job *current = job_by_id(state, "%+", false),
+	struct lsh_job *current = job_by_id(state, "%+", false),
 		*previous = job_by_id(state, "%-", false);
 	bool r = rand() % 2 == 0;
 
 	refresh_jobs_status(state);
 
 	for (size_t i = 0; i < priv->jobs.len; ++i) {
-		struct mrsh_job *job = priv->jobs.data[i];
+		struct lsh_job *job = priv->jobs.data[i];
 
 		int status = job_poll(job);
 
-		if (state->options & MRSH_OPT_NOTIFY && job->pending_notification) {
+		if (state->options & LSH_OPT_NOTIFY && job->pending_notification) {
 			show_job(job, current, previous, r);
 			job->pending_notification = false;
 		}
@@ -446,17 +446,17 @@ void mrsh_destroy_terminated_jobs(struct mrsh_state *state) {
 	fflush(stderr);
 }
 
-int mrsh_run_program(struct mrsh_state *state, struct mrsh_program *prog) {
-	struct mrsh_context ctx = { .state = state };
+int lsh_run_program(struct lsh_state *state, struct lsh_program *prog) {
+	struct lsh_context ctx = { .state = state };
 	int ret = run_command_list_array(&ctx, &prog->body);
 	run_pending_traps(state);
 	return ret;
 }
 
-int mrsh_run_word(struct mrsh_state *state, struct mrsh_word **word) {
+int lsh_run_word(struct lsh_state *state, struct lsh_word **word) {
 	expand_tilde(state, word, false);
 
-	struct mrsh_context ctx = { .state = state };
+	struct lsh_context ctx = { .state = state };
 	int last_status = state->last_status;
 	int ret = run_word(&ctx, word);
 	state->last_status = last_status;

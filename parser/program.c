@@ -21,13 +21,13 @@ static const char *operator_str(enum symbol_name sym) {
 	return NULL;
 }
 
-static bool operator(struct mrsh_parser *parser, enum symbol_name sym,
-		struct mrsh_range *range) {
+static bool operator(struct lsh_parser *parser, enum symbol_name sym,
+		struct lsh_range *range) {
 	if (!symbol(parser, sym)) {
 		return false;
 	}
 
-	struct mrsh_position begin = parser->pos;
+	struct lsh_position begin = parser->pos;
 
 	const char *str = operator_str(sym);
 	assert(str != NULL);
@@ -45,7 +45,7 @@ static bool operator(struct mrsh_parser *parser, enum symbol_name sym,
 	return true;
 }
 
-static int separator_op(struct mrsh_parser *parser) {
+static int separator_op(struct lsh_parser *parser) {
 	if (token(parser, "&", NULL)) {
 		return '&';
 	}
@@ -78,7 +78,7 @@ static bool is_alias_name(const char *name, size_t len) {
 	return true;
 }
 
-static size_t apply_aliases(struct mrsh_parser *parser) {
+static size_t apply_aliases(struct lsh_parser *parser) {
 	const char *last_repl = NULL;
 	const char *repl;
 	char *name;
@@ -107,7 +107,7 @@ static size_t apply_aliases(struct mrsh_parser *parser) {
 		if (repl_len > tail) {
 			extra = repl_len - tail;
 			if (extra > SIZE_MAX - parser->buf.len ||
-					mrsh_buffer_reserve(&parser->buf, extra) == NULL) {
+					lsh_buffer_reserve(&parser->buf, extra) == NULL) {
 				parser_set_error(parser, "failed to expand alias");
 				return 0;
 			}
@@ -125,11 +125,11 @@ static size_t apply_aliases(struct mrsh_parser *parser) {
 	return 0;
 }
 
-static bool io_here(struct mrsh_parser *parser, struct mrsh_io_redirect *redir) {
+static bool io_here(struct lsh_parser *parser, struct lsh_io_redirect *redir) {
 	if (operator(parser, DLESS, &redir->op_range)) {
-		redir->op = MRSH_IO_DLESS;
+		redir->op = LSH_IO_DLESS;
 	} else if (operator(parser, DLESSDASH, &redir->op_range)) {
-		redir->op = MRSH_IO_DLESSDASH;
+		redir->op = LSH_IO_DLESSDASH;
 	} else {
 		return false;
 	}
@@ -145,33 +145,33 @@ static bool io_here(struct mrsh_parser *parser, struct mrsh_io_redirect *redir) 
 	return true;
 }
 
-static struct mrsh_word *filename(struct mrsh_parser *parser) {
+static struct lsh_word *filename(struct lsh_parser *parser) {
 	
 	return word(parser, 0);
 }
 
-static int io_redirect_op(struct mrsh_parser *parser, struct mrsh_range *range) {
+static int io_redirect_op(struct lsh_parser *parser, struct lsh_range *range) {
 	if (token(parser, "<", range)) {
-		return MRSH_IO_LESS;
+		return LSH_IO_LESS;
 	} else if (token(parser, ">", range)) {
-		return MRSH_IO_GREAT;
+		return LSH_IO_GREAT;
 	} else if (operator(parser, LESSAND, range)) {
-		return MRSH_IO_LESSAND;
+		return LSH_IO_LESSAND;
 	} else if (operator(parser, GREATAND, range)) {
-		return MRSH_IO_GREATAND;
+		return LSH_IO_GREATAND;
 	} else if (operator(parser, DGREAT, range)) {
-		return MRSH_IO_DGREAT;
+		return LSH_IO_DGREAT;
 	} else if (operator(parser, CLOBBER, range)) {
-		return MRSH_IO_CLOBBER;
+		return LSH_IO_CLOBBER;
 	} else if (operator(parser, LESSGREAT, range)) {
-		return MRSH_IO_LESSGREAT;
+		return LSH_IO_LESSGREAT;
 	} else {
 		return -1;
 	}
 }
 
-static bool io_file(struct mrsh_parser *parser,
-		struct mrsh_io_redirect *redir) {
+static bool io_file(struct lsh_parser *parser,
+		struct lsh_io_redirect *redir) {
 	int op = io_redirect_op(parser, &redir->op_range);
 	if (op < 0) {
 		return false;
@@ -188,7 +188,7 @@ static bool io_file(struct mrsh_parser *parser,
 	return true;
 }
 
-static int io_number(struct mrsh_parser *parser) {
+static int io_number(struct lsh_parser *parser) {
 	if (!symbol(parser, TOKEN)) {
 		return -1;
 	}
@@ -209,10 +209,10 @@ static int io_number(struct mrsh_parser *parser) {
 	return strtol(buf, NULL, 10);
 }
 
-static struct mrsh_io_redirect *io_redirect(struct mrsh_parser *parser) {
-	struct mrsh_io_redirect redir = {0};
+static struct lsh_io_redirect *io_redirect(struct lsh_parser *parser) {
+	struct lsh_io_redirect redir = {0};
 
-	struct mrsh_position io_number_pos = parser->pos;
+	struct lsh_position io_number_pos = parser->pos;
 	redir.io_number = io_number(parser);
 	if (redir.io_number >= 0) {
 		redir.io_number_pos = io_number_pos;
@@ -220,18 +220,18 @@ static struct mrsh_io_redirect *io_redirect(struct mrsh_parser *parser) {
 
 	redir.op_range.begin = parser->pos;
 	if (io_file(parser, &redir)) {
-		struct mrsh_io_redirect *redir_ptr =
-			calloc(1, sizeof(struct mrsh_io_redirect));
-		memcpy(redir_ptr, &redir, sizeof(struct mrsh_io_redirect));
+		struct lsh_io_redirect *redir_ptr =
+			calloc(1, sizeof(struct lsh_io_redirect));
+		memcpy(redir_ptr, &redir, sizeof(struct lsh_io_redirect));
 		redir.op_range.end = parser->pos;
 		return redir_ptr;
 	}
 	if (io_here(parser, &redir)) {
-		struct mrsh_io_redirect *redir_ptr =
-			calloc(1, sizeof(struct mrsh_io_redirect));
-		memcpy(redir_ptr, &redir, sizeof(struct mrsh_io_redirect));
+		struct lsh_io_redirect *redir_ptr =
+			calloc(1, sizeof(struct lsh_io_redirect));
+		memcpy(redir_ptr, &redir, sizeof(struct lsh_io_redirect));
 		redir.op_range.end = parser->pos;
-		mrsh_array_add(&parser->here_documents, redir_ptr);
+		lsh_array_add(&parser->here_documents, redir_ptr);
 		return redir_ptr;
 	}
 
@@ -241,13 +241,13 @@ static struct mrsh_io_redirect *io_redirect(struct mrsh_parser *parser) {
 	return NULL;
 }
 
-static struct mrsh_assignment *assignment_word(struct mrsh_parser *parser) {
+static struct lsh_assignment *assignment_word(struct lsh_parser *parser) {
 	size_t name_len;
-	struct mrsh_range name_range;
+	struct lsh_range name_range;
 	char *name;
-	struct mrsh_position equal_pos;
-	struct mrsh_word *value;
-	struct mrsh_assignment *assign;
+	struct lsh_position equal_pos;
+	struct lsh_word *value;
+	struct lsh_assignment *assign;
 
 	if (!symbol(parser, TOKEN)) {
 		return NULL;
@@ -270,10 +270,10 @@ static struct mrsh_assignment *assignment_word(struct mrsh_parser *parser) {
 
 	value = word(parser, 0);
 	if (value == NULL) {
-		value = &mrsh_word_string_create(strdup(""), false)->word;
+		value = &lsh_word_string_create(strdup(""), false)->word;
 	}
 
-	assign = calloc(1, sizeof(struct mrsh_assignment));
+	assign = calloc(1, sizeof(struct lsh_assignment));
 	assign->name = name;
 	assign->value = value;
 	assign->name_range = name_range;
@@ -281,29 +281,29 @@ static struct mrsh_assignment *assignment_word(struct mrsh_parser *parser) {
 	return assign;
 }
 
-static bool cmd_prefix(struct mrsh_parser *parser,
-		struct mrsh_simple_command *cmd) {
-	struct mrsh_io_redirect *redir = io_redirect(parser);
+static bool cmd_prefix(struct lsh_parser *parser,
+		struct lsh_simple_command *cmd) {
+	struct lsh_io_redirect *redir = io_redirect(parser);
 	if (redir != NULL) {
-		mrsh_array_add(&cmd->io_redirects, redir);
+		lsh_array_add(&cmd->io_redirects, redir);
 		return true;
 	}
 
-	struct mrsh_assignment *assign = assignment_word(parser);
+	struct lsh_assignment *assign = assignment_word(parser);
 	if (assign != NULL) {
-		mrsh_array_add(&cmd->assignments, assign);
+		lsh_array_add(&cmd->assignments, assign);
 		return true;
 	}
 
 	return false;
 }
 
-static struct mrsh_word *cmd_name(struct mrsh_parser *parser) {
+static struct lsh_word *cmd_name(struct lsh_parser *parser) {
 	size_t word_len;
 	size_t i;
-	struct mrsh_range range;
+	struct lsh_range range;
 	char *str;
-	struct mrsh_word_string *ws;
+	struct lsh_word_string *ws;
 
 	word_len = apply_aliases(parser);
 	if (word_len == 0) {
@@ -320,30 +320,30 @@ static struct mrsh_word *cmd_name(struct mrsh_parser *parser) {
 
 	str = read_token(parser, word_len, &range);
 
-	ws = mrsh_word_string_create(str, false);
+	ws = lsh_word_string_create(str, false);
 	ws->range = range;
 	return &ws->word;
 }
 
-static bool cmd_suffix(struct mrsh_parser *parser,
-		struct mrsh_simple_command *cmd) {
-	struct mrsh_io_redirect *redir = io_redirect(parser);
+static bool cmd_suffix(struct lsh_parser *parser,
+		struct lsh_simple_command *cmd) {
+	struct lsh_io_redirect *redir = io_redirect(parser);
 	if (redir != NULL) {
-		mrsh_array_add(&cmd->io_redirects, redir);
+		lsh_array_add(&cmd->io_redirects, redir);
 		return true;
 	}
 
-	struct mrsh_word *arg = word(parser, 0);
+	struct lsh_word *arg = word(parser, 0);
 	if (arg != NULL) {
-		mrsh_array_add(&cmd->arguments, arg);
+		lsh_array_add(&cmd->arguments, arg);
 		return true;
 	}
 
 	return false;
 }
 
-static struct mrsh_simple_command *simple_command(struct mrsh_parser *parser) {
-	struct mrsh_simple_command cmd = {0};
+static struct lsh_simple_command *simple_command(struct lsh_parser *parser) {
+	struct lsh_simple_command cmd = {0};
 
 	bool has_prefix = false;
 	while (cmd_prefix(parser, &cmd)) {
@@ -359,11 +359,11 @@ static struct mrsh_simple_command *simple_command(struct mrsh_parser *parser) {
 		}
 	}
 
-	return mrsh_simple_command_create(cmd.name, &cmd.arguments,
+	return lsh_simple_command_create(cmd.name, &cmd.arguments,
 		&cmd.io_redirects, &cmd.assignments);
 }
 
-static int separator(struct mrsh_parser *parser) {
+static int separator(struct lsh_parser *parser) {
 	int sep = separator_op(parser);
 	if (sep != -1) {
 		linebreak(parser);
@@ -377,21 +377,21 @@ static int separator(struct mrsh_parser *parser) {
 	return -1;
 }
 
-static struct mrsh_and_or_list *and_or(struct mrsh_parser *parser);
+static struct lsh_and_or_list *and_or(struct lsh_parser *parser);
 
-static bool expect_here_document(struct mrsh_parser *parser,
-	struct mrsh_io_redirect *redir, const char *delim);
+static bool expect_here_document(struct lsh_parser *parser,
+	struct lsh_io_redirect *redir, const char *delim);
 
-static struct mrsh_command_list *term(struct mrsh_parser *parser) {
-	struct mrsh_and_or_list *and_or_list = and_or(parser);
+static struct lsh_command_list *term(struct lsh_parser *parser) {
+	struct lsh_and_or_list *and_or_list = and_or(parser);
 	if (and_or_list == NULL) {
 		return NULL;
 	}
 
-	struct mrsh_command_list *cmd = mrsh_command_list_create();
+	struct lsh_command_list *cmd = lsh_command_list_create();
 	cmd->and_or_list = and_or_list;
 
-	struct mrsh_position separator_pos = parser->pos;
+	struct lsh_position separator_pos = parser->pos;
 	int sep = separator(parser);
 	if (sep == '&') {
 		cmd->ampersand = true;
@@ -402,9 +402,9 @@ static struct mrsh_command_list *term(struct mrsh_parser *parser) {
 
 	if (sep == '\n' && parser->here_documents.len > 0) {
 		for (size_t i = 0; i < parser->here_documents.len; ++i) {
-			struct mrsh_io_redirect *redir = parser->here_documents.data[i];
+			struct lsh_io_redirect *redir = parser->here_documents.data[i];
 
-			char *delim = mrsh_word_str(redir->name);
+			char *delim = lsh_word_str(redir->name);
 			bool ok = expect_here_document(parser, redir, delim);
 			free(delim);
 			if (!ok) {
@@ -418,28 +418,28 @@ static struct mrsh_command_list *term(struct mrsh_parser *parser) {
 	return cmd;
 }
 
-static bool compound_list(struct mrsh_parser *parser, struct mrsh_array *cmds) {
+static bool compound_list(struct lsh_parser *parser, struct lsh_array *cmds) {
 	linebreak(parser);
 
-	struct mrsh_command_list *l = term(parser);
+	struct lsh_command_list *l = term(parser);
 	if (l == NULL) {
 		return false;
 	}
-	mrsh_array_add(cmds, l);
+	lsh_array_add(cmds, l);
 
 	while (true) {
 		l = term(parser);
 		if (l == NULL) {
 			break;
 		}
-		mrsh_array_add(cmds, l);
+		lsh_array_add(cmds, l);
 	}
 
 	return true;
 }
 
-static bool expect_compound_list(struct mrsh_parser *parser,
-		struct mrsh_array *cmds) {
+static bool expect_compound_list(struct lsh_parser *parser,
+		struct lsh_array *cmds) {
 	if (!compound_list(parser, cmds)) {
 		parser_set_error(parser, "expected a compound list");
 		return false;
@@ -448,130 +448,130 @@ static bool expect_compound_list(struct mrsh_parser *parser,
 	return true;
 }
 
-static struct mrsh_brace_group *brace_group(struct mrsh_parser *parser) {
-	struct mrsh_position lbrace_pos = parser->pos;
+static struct lsh_brace_group *brace_group(struct lsh_parser *parser) {
+	struct lsh_position lbrace_pos = parser->pos;
 	if (!token(parser, "{", NULL)) {
 		return NULL;
 	}
 
-	struct mrsh_array body = {0};
+	struct lsh_array body = {0};
 	if (!expect_compound_list(parser, &body)) {
 		return NULL;
 	}
 
-	struct mrsh_position rbrace_pos = parser->pos;
+	struct lsh_position rbrace_pos = parser->pos;
 	if (!expect_token(parser, "}", NULL)) {
 		command_list_array_finish(&body);
 		return NULL;
 	}
 
-	struct mrsh_brace_group *bg = mrsh_brace_group_create(&body);
+	struct lsh_brace_group *bg = lsh_brace_group_create(&body);
 	bg->lbrace_pos = lbrace_pos;
 	bg->rbrace_pos = rbrace_pos;
 	return bg;
 }
 
-static struct mrsh_subshell *subshell(struct mrsh_parser *parser) {
-	struct mrsh_position lparen_pos = parser->pos;
+static struct lsh_subshell *subshell(struct lsh_parser *parser) {
+	struct lsh_position lparen_pos = parser->pos;
 	if (!token(parser, "(", NULL)) {
 		return NULL;
 	}
 
-	struct mrsh_array body = {0};
+	struct lsh_array body = {0};
 	if (!expect_compound_list(parser, &body)) {
 		return NULL;
 	}
 
-	struct mrsh_position rparen_pos = parser->pos;
+	struct lsh_position rparen_pos = parser->pos;
 	if (!expect_token(parser, ")", NULL)) {
 		command_list_array_finish(&body);
 		return NULL;
 	}
 
-	struct mrsh_subshell *s = mrsh_subshell_create(&body);
+	struct lsh_subshell *s = lsh_subshell_create(&body);
 	s->lparen_pos = lparen_pos;
 	s->rparen_pos = rparen_pos;
 	return s;
 }
 
-static struct mrsh_command *else_part(struct mrsh_parser *parser) {
-	struct mrsh_range if_range = {0};
+static struct lsh_command *else_part(struct lsh_parser *parser) {
+	struct lsh_range if_range = {0};
 	if (token(parser, "elif", &if_range)) {
-		struct mrsh_array cond = {0};
+		struct lsh_array cond = {0};
 		if (!expect_compound_list(parser, &cond)) {
 			return NULL;
 		}
 
-		struct mrsh_range then_range;
+		struct lsh_range then_range;
 		if (!expect_token(parser, "then", &then_range)) {
 			command_list_array_finish(&cond);
 			return NULL;
 		}
 
-		struct mrsh_array body = {0};
+		struct lsh_array body = {0};
 		if (!expect_compound_list(parser, &body)) {
 			command_list_array_finish(&cond);
 			return NULL;
 		}
 
-		struct mrsh_command *ep = else_part(parser);
+		struct lsh_command *ep = else_part(parser);
 
-		struct mrsh_if_clause *ic = mrsh_if_clause_create(&cond, &body, ep);
+		struct lsh_if_clause *ic = lsh_if_clause_create(&cond, &body, ep);
 		ic->if_range = if_range;
 		ic->then_range = then_range;
 		return &ic->command;
 	}
 
 	if (token(parser, "else", NULL)) {
-		struct mrsh_array body = {0};
+		struct lsh_array body = {0};
 		if (!expect_compound_list(parser, &body)) {
 			return NULL;
 		}
 
 		
-		struct mrsh_brace_group *bg = mrsh_brace_group_create(&body);
+		struct lsh_brace_group *bg = lsh_brace_group_create(&body);
 		return &bg->command;
 	}
 
 	return NULL;
 }
 
-static struct mrsh_if_clause *if_clause(struct mrsh_parser *parser) {
-	struct mrsh_range if_range;
+static struct lsh_if_clause *if_clause(struct lsh_parser *parser) {
+	struct lsh_range if_range;
 	if (!token(parser, "if", &if_range)) {
 		return NULL;
 	}
 
-	struct mrsh_array cond = {0};
+	struct lsh_array cond = {0};
 	if (!expect_compound_list(parser, &cond)) {
 		goto error_cond;
 	}
 
-	struct mrsh_range then_range;
+	struct lsh_range then_range;
 	if (!expect_token(parser, "then", &then_range)) {
 		goto error_cond;
 	}
 
-	struct mrsh_array body = {0};
+	struct lsh_array body = {0};
 	if (!expect_compound_list(parser, &body)) {
 		goto error_body;
 	}
 
-	struct mrsh_command *ep = else_part(parser);
+	struct lsh_command *ep = else_part(parser);
 
-	struct mrsh_range fi_range;
+	struct lsh_range fi_range;
 	if (!expect_token(parser, "fi", &fi_range)) {
 		goto error_else_part;
 	}
 
-	struct mrsh_if_clause *ic = mrsh_if_clause_create(&cond, &body, ep);
+	struct lsh_if_clause *ic = lsh_if_clause_create(&cond, &body, ep);
 	ic->if_range = if_range;
 	ic->then_range = then_range;
 	ic->fi_range = fi_range;
 	return ic;
 
 error_else_part:
-	mrsh_command_destroy(ep);
+	lsh_command_destroy(ep);
 error_body:
 	command_list_array_finish(&body);
 error_cond:
@@ -579,7 +579,7 @@ error_cond:
 	return NULL;
 }
 
-static bool sequential_sep(struct mrsh_parser *parser) {
+static bool sequential_sep(struct lsh_parser *parser) {
 	if (token(parser, ";", NULL)) {
 		linebreak(parser);
 		return true;
@@ -587,20 +587,20 @@ static bool sequential_sep(struct mrsh_parser *parser) {
 	return newline_list(parser);
 }
 
-static void wordlist(struct mrsh_parser *parser,
-		struct mrsh_array *words) {
+static void wordlist(struct lsh_parser *parser,
+		struct lsh_array *words) {
 	while (true) {
-		struct mrsh_word *w = word(parser, 0);
+		struct lsh_word *w = word(parser, 0);
 		if (w == NULL) {
 			break;
 		}
-		mrsh_array_add(words, w);
+		lsh_array_add(words, w);
 	}
 }
 
-static bool expect_do_group(struct mrsh_parser *parser,
-		struct mrsh_array *body, struct mrsh_range *do_range,
-		struct mrsh_range *done_range) {
+static bool expect_do_group(struct lsh_parser *parser,
+		struct lsh_array *body, struct lsh_range *do_range,
+		struct lsh_range *done_range) {
 	if (!token(parser, "do", do_range)) {
 		parser_set_error(parser, "expected 'do'");
 		return false;
@@ -619,8 +619,8 @@ static bool expect_do_group(struct mrsh_parser *parser,
 	return true;
 }
 
-static struct mrsh_for_clause *for_clause(struct mrsh_parser *parser) {
-	struct mrsh_range for_range;
+static struct lsh_for_clause *for_clause(struct lsh_parser *parser) {
+	struct lsh_range for_range;
 	if (!token(parser, "for", &for_range)) {
 		return NULL;
 	}
@@ -631,16 +631,16 @@ static struct mrsh_for_clause *for_clause(struct mrsh_parser *parser) {
 		return NULL;
 	}
 
-	struct mrsh_range name_range;
+	struct lsh_range name_range;
 	char *name = read_token(parser, name_len, &name_range);
 
 	linebreak(parser);
 
-	struct mrsh_range in_range = {0};
+	struct lsh_range in_range = {0};
 	bool in = token(parser, "in", &in_range);
 
 	
-	struct mrsh_array words = {0};
+	struct lsh_array words = {0};
 	if (in) {
 		wordlist(parser, &words);
 
@@ -652,14 +652,14 @@ static struct mrsh_for_clause *for_clause(struct mrsh_parser *parser) {
 		sequential_sep(parser);
 	}
 
-	struct mrsh_array body = {0};
-	struct mrsh_range do_range, done_range;
+	struct lsh_array body = {0};
+	struct lsh_range do_range, done_range;
 	if (!expect_do_group(parser, &body, &do_range, &done_range)) {
 		goto error_words;
 	}
 
-	struct mrsh_for_clause *fc =
-		mrsh_for_clause_create(name, in, &words, &body);
+	struct lsh_for_clause *fc =
+		lsh_for_clause_create(name, in, &words, &body);
 	fc->for_range = for_range;
 	fc->name_range = name_range;
 	fc->in_range = in_range;
@@ -669,89 +669,89 @@ static struct mrsh_for_clause *for_clause(struct mrsh_parser *parser) {
 
 error_words:
 	for (size_t i = 0; i < words.len; ++i) {
-		struct mrsh_word *word = words.data[i];
-		mrsh_word_destroy(word);
+		struct lsh_word *word = words.data[i];
+		lsh_word_destroy(word);
 	}
-	mrsh_array_finish(&words);
+	lsh_array_finish(&words);
 	free(name);
 	return NULL;
 }
 
-static struct mrsh_loop_clause *loop_clause(struct mrsh_parser *parser) {
-	enum mrsh_loop_type type;
-	struct mrsh_range while_until_range;
+static struct lsh_loop_clause *loop_clause(struct lsh_parser *parser) {
+	enum lsh_loop_type type;
+	struct lsh_range while_until_range;
 	if (token(parser, "while", &while_until_range)) {
-		type = MRSH_LOOP_WHILE;
+		type = LSH_LOOP_WHILE;
 	} else if (token(parser, "until", &while_until_range)) {
-		type = MRSH_LOOP_UNTIL;
+		type = LSH_LOOP_UNTIL;
 	} else {
 		return NULL;
 	}
 
-	struct mrsh_array condition = {0};
+	struct lsh_array condition = {0};
 	if (!expect_compound_list(parser, &condition)) {
 		return NULL;
 	}
 
-	struct mrsh_array body = {0};
-	struct mrsh_range do_range, done_range;
+	struct lsh_array body = {0};
+	struct lsh_range do_range, done_range;
 	if (!expect_do_group(parser, &body, &do_range, &done_range)) {
 		command_list_array_finish(&condition);
 		return NULL;
 	}
 
-	struct mrsh_loop_clause *fc =
-		mrsh_loop_clause_create(type, &condition, &body);
+	struct lsh_loop_clause *fc =
+		lsh_loop_clause_create(type, &condition, &body);
 	fc->while_until_range = while_until_range;
 	fc->do_range = do_range;
 	fc->done_range = done_range;
 	return fc;
 }
 
-static struct mrsh_case_item *expect_case_item(struct mrsh_parser *parser,
+static struct lsh_case_item *expect_case_item(struct lsh_parser *parser,
 		bool *dsemi) {
-	struct mrsh_position lparen_pos = parser->pos;
+	struct lsh_position lparen_pos = parser->pos;
 	if (!token(parser, "(", NULL)) {
-		lparen_pos = (struct mrsh_position){0};
+		lparen_pos = (struct lsh_position){0};
 	}
 
-	struct mrsh_word *w = word(parser, 0);
+	struct lsh_word *w = word(parser, 0);
 	if (w == NULL) {
 		parser_set_error(parser, "expected a word");
 		return NULL;
 	}
 
-	struct mrsh_array patterns = {0};
-	mrsh_array_add(&patterns, w);
+	struct lsh_array patterns = {0};
+	lsh_array_add(&patterns, w);
 
 	while (token(parser, "|", NULL)) {
-		struct mrsh_word *w = word(parser, 0);
+		struct lsh_word *w = word(parser, 0);
 		if (w == NULL) {
 			parser_set_error(parser, "expected a word");
 			return NULL;
 		}
-		mrsh_array_add(&patterns, w);
+		lsh_array_add(&patterns, w);
 	}
 
-	struct mrsh_position rparen_pos = parser->pos;
+	struct lsh_position rparen_pos = parser->pos;
 	if (!expect_token(parser, ")", NULL)) {
 		goto error_patterns;
 	}
 
 	
-	struct mrsh_array body = {0};
+	struct lsh_array body = {0};
 	compound_list(parser, &body);
-	if (mrsh_parser_error(parser, NULL)) {
+	if (lsh_parser_error(parser, NULL)) {
 		goto error_patterns;
 	}
 
-	struct mrsh_range dsemi_range = {0};
+	struct lsh_range dsemi_range = {0};
 	*dsemi = operator(parser, DSEMI, &dsemi_range);
 	if (*dsemi) {
 		linebreak(parser);
 	}
 
-	struct mrsh_case_item *item = calloc(1, sizeof(struct mrsh_case_item));
+	struct lsh_case_item *item = calloc(1, sizeof(struct lsh_case_item));
 	if (item == NULL) {
 		goto error_body;
 	}
@@ -766,20 +766,20 @@ error_body:
 	command_list_array_finish(&body);
 error_patterns:
 	for (size_t i = 0; i < patterns.len; ++i) {
-		struct mrsh_word *w = patterns.data[i];
-		mrsh_word_destroy(w);
+		struct lsh_word *w = patterns.data[i];
+		lsh_word_destroy(w);
 	}
-	mrsh_array_finish(&patterns);
+	lsh_array_finish(&patterns);
 	return NULL;
 }
 
-static struct mrsh_case_clause *case_clause(struct mrsh_parser *parser) {
-	struct mrsh_range case_range;
+static struct lsh_case_clause *case_clause(struct lsh_parser *parser) {
+	struct lsh_range case_range;
 	if (!token(parser, "case", &case_range)) {
 		return NULL;
 	}
 
-	struct mrsh_word *w = word(parser, 0);
+	struct lsh_word *w = word(parser, 0);
 	if (w == NULL) {
 		parser_set_error(parser, "expected a word");
 		return NULL;
@@ -787,7 +787,7 @@ static struct mrsh_case_clause *case_clause(struct mrsh_parser *parser) {
 
 	linebreak(parser);
 
-	struct mrsh_range in_range;
+	struct lsh_range in_range;
 	if (!expect_token(parser, "in", &in_range)) {
 		goto error_word;
 	}
@@ -795,14 +795,14 @@ static struct mrsh_case_clause *case_clause(struct mrsh_parser *parser) {
 	linebreak(parser);
 
 	bool dsemi = false;
-	struct mrsh_array items = {0};
-	struct mrsh_range esac_range;
+	struct lsh_array items = {0};
+	struct lsh_range esac_range;
 	while (!token(parser, "esac", &esac_range)) {
-		struct mrsh_case_item *item = expect_case_item(parser, &dsemi);
+		struct lsh_case_item *item = expect_case_item(parser, &dsemi);
 		if (item == NULL) {
 			goto error_items;
 		}
-		mrsh_array_add(&items, item);
+		lsh_array_add(&items, item);
 
 		if (!dsemi) {
 			
@@ -813,7 +813,7 @@ static struct mrsh_case_clause *case_clause(struct mrsh_parser *parser) {
 		}
 	}
 
-	struct mrsh_case_clause *cc = mrsh_case_clause_create(w, &items);
+	struct lsh_case_clause *cc = lsh_case_clause_create(w, &items);
 	cc->case_range = case_range;
 	cc->in_range = in_range;
 	cc->esac_range = esac_range;
@@ -821,30 +821,30 @@ static struct mrsh_case_clause *case_clause(struct mrsh_parser *parser) {
 
 error_items:
 	for (size_t i = 0; i < items.len; ++i) {
-		struct mrsh_case_item *item = items.data[i];
+		struct lsh_case_item *item = items.data[i];
 		case_item_destroy(item);
 	}
-	mrsh_array_finish(&items);
+	lsh_array_finish(&items);
 error_word:
-	mrsh_word_destroy(w);
+	lsh_word_destroy(w);
 	return NULL;
 }
 
-static struct mrsh_command *compound_command(struct mrsh_parser *parser);
+static struct lsh_command *compound_command(struct lsh_parser *parser);
 
-static struct mrsh_function_definition *function_definition(
-		struct mrsh_parser *parser) {
+static struct lsh_function_definition *function_definition(
+		struct lsh_parser *parser) {
 	size_t name_len;
 	size_t i;
 	char c;
-	struct mrsh_range name_range;
+	struct lsh_range name_range;
 	char *name;
-	struct mrsh_position lparen_pos;
-	struct mrsh_position rparen_pos;
-	struct mrsh_command *cmd;
-	struct mrsh_array io_redirects = {0};
-	struct mrsh_io_redirect *redir;
-	struct mrsh_function_definition *fd;
+	struct lsh_position lparen_pos;
+	struct lsh_position rparen_pos;
+	struct lsh_command *cmd;
+	struct lsh_array io_redirects = {0};
+	struct lsh_io_redirect *redir;
+	struct lsh_function_definition *fd;
 
 	name_len = peek_name(parser, false);
 	if (name_len == 0) {
@@ -891,18 +891,18 @@ static struct mrsh_function_definition *function_definition(
 		if (redir == NULL) {
 			break;
 		}
-		mrsh_array_add(&io_redirects, redir);
+		lsh_array_add(&io_redirects, redir);
 	}
 
 	fd =
-		mrsh_function_definition_create(name, cmd, &io_redirects);
+		lsh_function_definition_create(name, cmd, &io_redirects);
 	fd->name_range = name_range;
 	fd->lparen_pos = lparen_pos;
 	fd->rparen_pos = rparen_pos;
 	return fd;
 }
 
-static bool unspecified_word(struct mrsh_parser *parser) {
+static bool unspecified_word(struct lsh_parser *parser) {
 	const char *const reserved[] = {
 		"[[",
 		"]]",
@@ -945,46 +945,46 @@ static bool unspecified_word(struct mrsh_parser *parser) {
 	return false;
 }
 
-static struct mrsh_command *compound_command(struct mrsh_parser *parser) {
-	struct mrsh_brace_group *bg = brace_group(parser);
+static struct lsh_command *compound_command(struct lsh_parser *parser) {
+	struct lsh_brace_group *bg = brace_group(parser);
 	if (bg != NULL) {
 		return &bg->command;
-	} else if (mrsh_parser_error(parser, NULL)) {
+	} else if (lsh_parser_error(parser, NULL)) {
 		return NULL;
 	}
 
-	struct mrsh_subshell *s = subshell(parser);
+	struct lsh_subshell *s = subshell(parser);
 	if (s != NULL) {
 		return &s->command;
-	} else if (mrsh_parser_error(parser, NULL)) {
+	} else if (lsh_parser_error(parser, NULL)) {
 		return NULL;
 	}
 
-	struct mrsh_if_clause *ic = if_clause(parser);
+	struct lsh_if_clause *ic = if_clause(parser);
 	if (ic != NULL) {
 		return &ic->command;
-	} else if (mrsh_parser_error(parser, NULL)) {
+	} else if (lsh_parser_error(parser, NULL)) {
 		return NULL;
 	}
 
-	struct mrsh_for_clause *fc = for_clause(parser);
+	struct lsh_for_clause *fc = for_clause(parser);
 	if (fc != NULL) {
 		return &fc->command;
-	} else if (mrsh_parser_error(parser, NULL)) {
+	} else if (lsh_parser_error(parser, NULL)) {
 		return NULL;
 	}
 
-	struct mrsh_loop_clause *lc = loop_clause(parser);
+	struct lsh_loop_clause *lc = loop_clause(parser);
 	if (lc != NULL) {
 		return &lc->command;
-	} else if (mrsh_parser_error(parser, NULL)) {
+	} else if (lsh_parser_error(parser, NULL)) {
 		return NULL;
 	}
 
-	struct mrsh_case_clause *cc = case_clause(parser);
+	struct lsh_case_clause *cc = case_clause(parser);
 	if (cc != NULL) {
 		return &cc->command;
-	} else if (mrsh_parser_error(parser, NULL)) {
+	} else if (lsh_parser_error(parser, NULL)) {
 		return NULL;
 	}
 
@@ -992,25 +992,25 @@ static struct mrsh_command *compound_command(struct mrsh_parser *parser) {
 		return NULL;
 	}
 
-	struct mrsh_function_definition *fd = function_definition(parser);
+	struct lsh_function_definition *fd = function_definition(parser);
 	if (fd != NULL) {
 		return &fd->command;
-	} else if (mrsh_parser_error(parser, NULL)) {
+	} else if (lsh_parser_error(parser, NULL)) {
 		return NULL;
 	}
 
 	return NULL;
 }
 
-static struct mrsh_command *command(struct mrsh_parser *parser) {
-	struct mrsh_command *cmd;
-	struct mrsh_simple_command *sc;
+static struct lsh_command *command(struct lsh_parser *parser) {
+	struct lsh_command *cmd;
+	struct lsh_simple_command *sc;
 
 	if (parser->alias != NULL) {
 		apply_aliases(parser);
 	}
 	cmd = compound_command(parser);
-	if (cmd != NULL || mrsh_parser_error(parser, NULL)) {
+	if (cmd != NULL || lsh_parser_error(parser, NULL)) {
 		return cmd;
 	}
 
@@ -1024,80 +1024,80 @@ static struct mrsh_command *command(struct mrsh_parser *parser) {
 	return NULL;
 }
 
-static struct mrsh_pipeline *pipeline(struct mrsh_parser *parser) {
-	struct mrsh_range bang_range = {0};
+static struct lsh_pipeline *pipeline(struct lsh_parser *parser) {
+	struct lsh_range bang_range = {0};
 	bool bang = token(parser, "!", &bang_range);
-	struct mrsh_position bang_pos = bang_range.begin; 
+	struct lsh_position bang_pos = bang_range.begin;
 
-	struct mrsh_command *cmd = command(parser);
+	struct lsh_command *cmd = command(parser);
 	if (cmd == NULL) {
 		return NULL;
 	}
 
-	struct mrsh_array commands = {0};
-	mrsh_array_add(&commands, cmd);
+	struct lsh_array commands = {0};
+	lsh_array_add(&commands, cmd);
 
 	while (token(parser, "|", NULL)) {
 		linebreak(parser);
-		struct mrsh_command *cmd = command(parser);
+		struct lsh_command *cmd = command(parser);
 		if (cmd == NULL) {
 			parser_set_error(parser, "expected a command");
 			goto error_commands;
 		}
-		mrsh_array_add(&commands, cmd);
+		lsh_array_add(&commands, cmd);
 	}
 
-	struct mrsh_pipeline *p = mrsh_pipeline_create(&commands, bang);
+	struct lsh_pipeline *p = lsh_pipeline_create(&commands, bang);
 	p->bang_pos = bang_pos;
 	return p;
 
 error_commands:
 	for (size_t i = 0; i < commands.len; ++i) {
-		mrsh_command_destroy((struct mrsh_command *)commands.data[i]);
+		lsh_command_destroy((struct lsh_command *)commands.data[i]);
 	}
-	mrsh_array_finish(&commands);
+	lsh_array_finish(&commands);
 	return NULL;
 }
 
-static struct mrsh_and_or_list *and_or(struct mrsh_parser *parser) {
-	struct mrsh_pipeline *pl = pipeline(parser);
+static struct lsh_and_or_list *and_or(struct lsh_parser *parser) {
+	struct lsh_pipeline *pl = pipeline(parser);
 	if (pl == NULL) {
 		return NULL;
 	}
 
-	enum mrsh_binop_type binop_type;
-	struct mrsh_range op_range;
+	enum lsh_binop_type binop_type;
+	struct lsh_range op_range;
 	if (operator(parser, AND_IF, &op_range)) {
-		binop_type = MRSH_BINOP_AND;
+		binop_type = LSH_BINOP_AND;
 	} else if (operator(parser, OR_IF, &op_range)) {
-		binop_type = MRSH_BINOP_OR;
+		binop_type = LSH_BINOP_OR;
 	} else {
 		return &pl->and_or_list;
 	}
 
 	linebreak(parser);
-	struct mrsh_and_or_list *and_or_list = and_or(parser);
+	struct lsh_and_or_list *and_or_list = and_or(parser);
 	if (and_or_list == NULL) {
-		mrsh_and_or_list_destroy(&pl->and_or_list);
+		lsh_and_or_list_destroy(&pl->and_or_list);
 		parser_set_error(parser, "expected an AND-OR list");
 		return NULL;
 	}
 
-	struct mrsh_binop *binop = mrsh_binop_create(binop_type, &pl->and_or_list, and_or_list);
+	struct lsh_binop *binop = lsh_binop_create(binop_type, &pl->and_or_list, and_or_list);
 	binop->op_range = op_range;
 	return &binop->and_or_list;
 }
 
-static struct mrsh_command_list *list(struct mrsh_parser *parser) {
-	struct mrsh_and_or_list *and_or_list = and_or(parser);
+static struct lsh_command_list *list(struct lsh_parser *parser) {
+	struct lsh_and_or_list *and_or_list = and_or(parser);
 	if (and_or_list == NULL) {
 		return NULL;
 	}
 
-	struct mrsh_command_list *cmd = mrsh_command_list_create();
+	struct lsh_command_list *cmd = lsh_command_list_create();
 	cmd->and_or_list = and_or_list;
 
-	struct mrsh_position separator_pos = parser->pos;
+	struct lsh_position separator_pos = parser->pos;
 	int sep = separator_op(parser);
 	if (sep == '&') {
 		cmd->ampersand = true;
@@ -1110,22 +1110,22 @@ static struct mrsh_command_list *list(struct mrsh_parser *parser) {
 }
 
 
-static void push_buffer_word_string(struct mrsh_array *children,
-		struct mrsh_buffer *buf) {
+static void push_buffer_word_string(struct lsh_array *children,
+		struct lsh_buffer *buf) {
 	if (buf->len == 0) {
 		return;
 	}
 
-	mrsh_buffer_append_char(buf, '\0');
+	lsh_buffer_append_char(buf, '\0');
 
-	char *data = mrsh_buffer_steal(buf);
-	struct mrsh_word_string *ws = mrsh_word_string_create(data, false);
-	mrsh_array_add(children, &ws->word);
+	char *data = lsh_buffer_steal(buf);
+	struct lsh_word_string *ws = lsh_word_string_create(data, false);
+	lsh_array_add(children, &ws->word);
 }
 
-static struct mrsh_word *here_document_line(struct mrsh_parser *parser) {
-	struct mrsh_array children = {0};
-	struct mrsh_buffer buf = {0};
+static struct lsh_word *here_document_line(struct lsh_parser *parser) {
+	struct lsh_array children = {0};
+	struct lsh_buffer buf = {0};
 
 	while (true) {
 		char c = parser_peek_char(parser);
@@ -1135,18 +1135,18 @@ static struct mrsh_word *here_document_line(struct mrsh_parser *parser) {
 
 		if (c == '$') {
 			push_buffer_word_string(&children, &buf);
-			struct mrsh_word *t = expect_dollar(parser);
+			struct lsh_word *t = expect_dollar(parser);
 			if (t == NULL) {
 				return NULL;
 			}
-			mrsh_array_add(&children, t);
+			lsh_array_add(&children, t);
 			continue;
 		}
 
 		if (c == '`') {
 			push_buffer_word_string(&children, &buf);
-			struct mrsh_word *t = back_quotes(parser);
-			mrsh_array_add(&children, t);
+			struct lsh_word *t = back_quotes(parser);
+			lsh_array_add(&children, t);
 			continue;
 		}
 
@@ -1166,34 +1166,34 @@ static struct mrsh_word *here_document_line(struct mrsh_parser *parser) {
 		}
 
 		parser_read_char(parser);
-		mrsh_buffer_append_char(&buf, c);
+		lsh_buffer_append_char(&buf, c);
 	}
 
 	push_buffer_word_string(&children, &buf);
-	mrsh_buffer_finish(&buf);
+	lsh_buffer_finish(&buf);
 
 	if (children.len == 1) {
-		struct mrsh_word *word = children.data[0];
-		mrsh_array_finish(&children); 
+		struct lsh_word *word = children.data[0];
+		lsh_array_finish(&children);
 		return word;
 	} else {
-		struct mrsh_word_list *wl = mrsh_word_list_create(&children, false);
+		struct lsh_word_list *wl = lsh_word_list_create(&children, false);
 		return &wl->word;
 	}
 }
 
-static bool is_word_quoted(struct mrsh_word *word) {
+static bool is_word_quoted(struct lsh_word *word) {
 	switch (word->type) {
-	case MRSH_WORD_STRING:;
-		struct mrsh_word_string *ws = mrsh_word_get_string(word);
+	case LSH_WORD_STRING:;
+		struct lsh_word_string *ws = lsh_word_get_string(word);
 		return ws->single_quoted;
-	case MRSH_WORD_LIST:;
-		struct mrsh_word_list *wl = mrsh_word_get_list(word);
+	case LSH_WORD_LIST:;
+		struct lsh_word_list *wl = lsh_word_get_list(word);
 		if (wl->double_quoted) {
 			return true;
 		}
 		for (size_t i = 0; i < wl->children.len; ++i) {
-			struct mrsh_word *child = wl->children.data[i];
+			struct lsh_word *child = wl->children.data[i];
 			if (is_word_quoted(child)) {
 				return true;
 			}
@@ -1204,14 +1204,14 @@ static bool is_word_quoted(struct mrsh_word *word) {
 	}
 }
 
-static bool expect_here_document(struct mrsh_parser *parser,
-		struct mrsh_io_redirect *redir, const char *delim) {
-	bool trim_tabs = redir->op == MRSH_IO_DLESSDASH;
+static bool expect_here_document(struct lsh_parser *parser,
+		struct lsh_io_redirect *redir, const char *delim) {
+	bool trim_tabs = redir->op == LSH_IO_DLESSDASH;
 	bool expand_lines = !is_word_quoted(redir->name);
 
 	parser->continuation_line = true;
 
-	struct mrsh_buffer buf = {0};
+	struct lsh_buffer buf = {0};
 	while (true) {
 		buf.len = 0;
 		while (true) {
@@ -1220,9 +1220,9 @@ static bool expect_here_document(struct mrsh_parser *parser,
 				break;
 			}
 
-			mrsh_buffer_append_char(&buf, parser_read_char(parser));
+			lsh_buffer_append_char(&buf, parser_read_char(parser));
 		}
-		mrsh_buffer_append_char(&buf, '\0');
+		lsh_buffer_append_char(&buf, '\0');
 
 		const char *line = buf.data;
 		if (trim_tabs) {
@@ -1243,45 +1243,45 @@ static bool expect_here_document(struct mrsh_parser *parser,
 		}
 		read_continuation_line(parser);
 
-		struct mrsh_word *word;
+		struct lsh_word *word;
 		if (expand_lines) {
-			struct mrsh_parser *subparser =
-				mrsh_parser_with_data(line, strlen(line));
+			struct lsh_parser *subparser =
+				lsh_parser_with_data(line, strlen(line));
 			word = here_document_line(subparser);
-			mrsh_parser_destroy(subparser);
+			lsh_parser_destroy(subparser);
 		} else {
-			struct mrsh_word_string *ws =
-				mrsh_word_string_create(strdup(line), true);
+			struct lsh_word_string *ws =
+				lsh_word_string_create(strdup(line), true);
 			word = &ws->word;
 		}
 
-		mrsh_array_add(&redir->here_document, word);
+		lsh_array_add(&redir->here_document, word);
 	}
-	mrsh_buffer_finish(&buf);
+	lsh_buffer_finish(&buf);
 
 	consume_symbol(parser);
 	return true;
 }
 
-static bool complete_command(struct mrsh_parser *parser,
-		struct mrsh_array *cmds) {
-	struct mrsh_command_list *l = list(parser);
+static bool complete_command(struct lsh_parser *parser,
+		struct lsh_array *cmds) {
+	struct lsh_command_list *l = list(parser);
 	if (l == NULL) {
 		return false;
 	}
-	mrsh_array_add(cmds, l);
+	lsh_array_add(cmds, l);
 
 	while (true) {
 		l = list(parser);
 		if (l == NULL) {
 			break;
 		}
-		mrsh_array_add(cmds, l);
+		lsh_array_add(cmds, l);
 	}
 
 	if (parser->here_documents.len > 0) {
 		for (size_t i = 0; i < parser->here_documents.len; ++i) {
-			struct mrsh_io_redirect *redir = parser->here_documents.data[i];
+			struct lsh_io_redirect *redir = parser->here_documents.data[i];
 
 			if (!newline(parser)) {
 				parser_set_error(parser,
@@ -1289,7 +1289,7 @@ static bool complete_command(struct mrsh_parser *parser,
 				return false;
 			}
 
-			char *delim = mrsh_word_str(redir->name);
+			char *delim = lsh_word_str(redir->name);
 			bool ok = expect_here_document(parser, redir, delim);
 			free(delim);
 			if (!ok) {
@@ -1303,8 +1303,8 @@ static bool complete_command(struct mrsh_parser *parser,
 	return true;
 }
 
-static bool expect_complete_command(struct mrsh_parser *parser,
-		struct mrsh_array *cmds) {
+static bool expect_complete_command(struct lsh_parser *parser,
+		struct lsh_array *cmds) {
 	if (!complete_command(parser, cmds)) {
 		parser_set_error(parser, "expected a complete command");
 		return false;
@@ -1313,8 +1313,8 @@ static bool expect_complete_command(struct mrsh_parser *parser,
 	return true;
 }
 
-static struct mrsh_program *program(struct mrsh_parser *parser) {
-	struct mrsh_program *prog = mrsh_program_create();
+static struct lsh_program *program(struct lsh_parser *parser) {
+	struct lsh_program *prog = lsh_program_create();
 	if (prog == NULL) {
 		return NULL;
 	}
@@ -1325,7 +1325,7 @@ static struct mrsh_program *program(struct mrsh_parser *parser) {
 	}
 
 	if (!expect_complete_command(parser, &prog->body)) {
-		mrsh_program_destroy(prog);
+		lsh_program_destroy(prog);
 		return NULL;
 	}
 
@@ -1343,14 +1343,14 @@ static struct mrsh_program *program(struct mrsh_parser *parser) {
 	return prog;
 }
 
-struct mrsh_program *mrsh_parse_line(struct mrsh_parser *parser) {
+struct lsh_program *lsh_parse_line(struct lsh_parser *parser) {
 	parser_begin(parser);
 
 	if (eof(parser)) {
 		return NULL;
 	}
 
-	struct mrsh_program *prog = mrsh_program_create();
+	struct lsh_program *prog = lsh_program_create();
 	if (prog == NULL) {
 		return NULL;
 	}
@@ -1370,7 +1370,7 @@ struct mrsh_program *mrsh_parse_line(struct mrsh_parser *parser) {
 	return prog;
 
 error:
-	mrsh_program_destroy(prog);
+	lsh_program_destroy(prog);
 
 	
 	while (true) {
@@ -1390,7 +1390,7 @@ error:
 	return NULL;
 }
 
-struct mrsh_program *mrsh_parse_program(struct mrsh_parser *parser) {
+struct lsh_program *lsh_parse_program(struct lsh_parser *parser) {
 	parser_begin(parser);
 	return program(parser);
 }

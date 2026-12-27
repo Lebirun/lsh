@@ -9,7 +9,7 @@
 
 static const char times_usage[] = "usage: times\n";
 
-int builtin_times(struct mrsh_state *state, int argc, char *argv[]) {
+int builtin_times(struct lsh_state *state, int argc, char *argv[]) {
 	(void)state;
 	(void)argv;
 	if (argc > 1) {

@@ -20,10 +20,10 @@ static const size_t ignored_job_control_sigs_len =
 #define PENDING_WORD_BITS ((int)(sizeof(sig_atomic_t) * 8))
 
 static volatile sig_atomic_t pending_sigs[
-	(MRSH_NSIG + PENDING_WORD_BITS - 1) / PENDING_WORD_BITS];
+	(LSH_NSIG + PENDING_WORD_BITS - 1) / PENDING_WORD_BITS];
 
-static struct mrsh_trap *find_trap(struct mrsh_state_priv *priv, int sig) {
-	struct mrsh_trap *trap;
+static struct lsh_trap *find_trap(struct lsh_state_priv *priv, int sig) {
+	struct lsh_trap *trap;
 
 	trap = priv->traps;
 	while (trap != NULL) {
@@ -35,9 +35,9 @@ static struct mrsh_trap *find_trap(struct mrsh_state_priv *priv, int sig) {
 	return NULL;
 }
 
-static struct mrsh_trap *add_trap(struct mrsh_state_priv *priv, int sig) {
-	struct mrsh_trap **link;
-	struct mrsh_trap *trap;
+static struct lsh_trap *add_trap(struct lsh_state_priv *priv, int sig) {
+	struct lsh_trap **link;
+	struct lsh_trap *trap;
 
 	trap = malloc(sizeof(*trap));
 	if (trap == NULL) {
@@ -51,13 +51,13 @@ static struct mrsh_trap *add_trap(struct mrsh_state_priv *priv, int sig) {
 	*link = trap;
 	trap->program = NULL;
 	trap->sig = sig;
-	trap->action = MRSH_TRAP_DEFAULT;
+	trap->action = LSH_TRAP_DEFAULT;
 	return trap;
 }
 
-static void remove_trap(struct mrsh_state_priv *priv, int sig) {
-	struct mrsh_trap **link;
-	struct mrsh_trap *trap;
+static void remove_trap(struct lsh_state_priv *priv, int sig) {
+	struct lsh_trap **link;
+	struct lsh_trap *trap;
 
 	link = &priv->traps;
 	while (*link != NULL && (*link)->sig != sig) {
@@ -68,7 +68,7 @@ static void remove_trap(struct mrsh_state_priv *priv, int sig) {
 	}
 	trap = *link;
 	*link = trap->next;
-	mrsh_program_destroy(trap->program);
+	lsh_program_destroy(trap->program);
 	free(trap);
 }
 
@@ -97,19 +97,19 @@ static bool take_pending_signal(int sig) {
 
 static void handle_signal(int sig) {
 	assert(sig >= 0);
-	assert(sig < MRSH_NSIG);
+	assert(sig < LSH_NSIG);
 	set_pending_signal(sig);
 }
 
-bool set_trap(struct mrsh_state *state, int sig, enum mrsh_trap_action action,
-		struct mrsh_program *program) {
-	struct mrsh_state_priv *priv;
-	struct mrsh_trap *trap;
+bool set_trap(struct lsh_state *state, int sig, enum lsh_trap_action action,
+		struct lsh_program *program) {
+	struct lsh_state_priv *priv;
+	struct lsh_trap *trap;
 	struct sigaction sa;
 	size_t i;
 
 	priv = state_get_priv(state);
-	assert(action == MRSH_TRAP_CATCH || program == NULL);
+	assert(action == LSH_TRAP_CATCH || program == NULL);
 	trap = find_trap(priv, sig);
 
 	if (sig != 0) {
@@ -125,10 +125,10 @@ bool set_trap(struct mrsh_state *state, int sig, enum mrsh_trap_action action,
 			}
 		}
 
-		if (action == MRSH_TRAP_DEFAULT && priv->job_control) {
+		if (action == LSH_TRAP_DEFAULT && priv->job_control) {
 			for (i = 0; i < ignored_job_control_sigs_len; i++) {
 				if (sig == ignored_job_control_sigs[i]) {
-					action = MRSH_TRAP_IGNORE;
+					action = LSH_TRAP_IGNORE;
 					break;
 				}
 			}
@@ -136,13 +136,13 @@ bool set_trap(struct mrsh_state *state, int sig, enum mrsh_trap_action action,
 
 		memset(&sa, 0, sizeof(sa));
 		switch (action) {
-		case MRSH_TRAP_DEFAULT:
+		case LSH_TRAP_DEFAULT:
 			sa.sa_handler = SIG_DFL;
 			break;
-		case MRSH_TRAP_IGNORE:
+		case LSH_TRAP_IGNORE:
 			sa.sa_handler = SIG_IGN;
 			break;
-		case MRSH_TRAP_CATCH:
+		case LSH_TRAP_CATCH:
 			sa.sa_handler = handle_signal;
 			break;
 		}
@@ -160,14 +160,14 @@ bool set_trap(struct mrsh_state *state, int sig, enum mrsh_trap_action action,
 		}
 	}
 	trap->action = action;
-	mrsh_program_destroy(trap->program);
+	lsh_program_destroy(trap->program);
 	trap->program = program;
 
 	return true;
 }
 
-bool set_job_control_traps(struct mrsh_state *state, bool enabled) {
-	struct mrsh_state_priv *priv;
+bool set_job_control_traps(struct lsh_state *state, bool enabled) {
+	struct lsh_state_priv *priv;
 	struct sigaction sa;
 	int sig;
 	size_t i;
@@ -191,15 +191,15 @@ bool set_job_control_traps(struct mrsh_state *state, bool enabled) {
 	return true;
 }
 
-bool reset_caught_traps(struct mrsh_state *state) {
-	struct mrsh_state_priv *priv;
-	struct mrsh_trap *trap;
+bool reset_caught_traps(struct lsh_state *state) {
+	struct lsh_state_priv *priv;
+	struct lsh_trap *trap;
 
 	priv = state_get_priv(state);
 	trap = priv->traps;
 	while (trap != NULL) {
-		if (trap->action != MRSH_TRAP_IGNORE) {
-			if (!set_trap(state, trap->sig, MRSH_TRAP_DEFAULT, NULL)) {
+		if (trap->action != LSH_TRAP_IGNORE) {
+			if (!set_trap(state, trap->sig, LSH_TRAP_DEFAULT, NULL)) {
 				return false;
 			}
 		}
@@ -209,10 +209,10 @@ bool reset_caught_traps(struct mrsh_state *state) {
 	return true;
 }
 
-bool run_pending_traps(struct mrsh_state *state) {
+bool run_pending_traps(struct lsh_state *state) {
 	static bool in_trap = false;
-	struct mrsh_state_priv *priv;
-	struct mrsh_trap *trap;
+	struct lsh_state_priv *priv;
+	struct lsh_trap *trap;
 	int last_status;
 	int ret;
 	int sig;
@@ -224,15 +224,15 @@ bool run_pending_traps(struct mrsh_state *state) {
 	priv = state_get_priv(state);
 	last_status = state->last_status;
 
-	for (sig = 0; sig < MRSH_NSIG; sig++) {
+	for (sig = 0; sig < LSH_NSIG; sig++) {
 		while (take_pending_signal(sig)) {
 			trap = find_trap(priv, sig);
-			if (trap == NULL || trap->action != MRSH_TRAP_CATCH ||
+			if (trap == NULL || trap->action != LSH_TRAP_CATCH ||
 					trap->program == NULL) {
 				continue;
 			}
 
-			ret = mrsh_run_program(state, trap->program);
+			ret = lsh_run_program(state, trap->program);
 			if (ret < 0) {
 				in_trap = false;
 				return false;
@@ -246,7 +246,7 @@ bool run_pending_traps(struct mrsh_state *state) {
 	return true;
 }
 
-bool run_exit_trap(struct mrsh_state *state) {
+bool run_exit_trap(struct lsh_state *state) {
 	set_pending_signal(0);
 	return run_pending_traps(state);
 }

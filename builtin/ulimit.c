@@ -9,23 +9,23 @@
 #include <sys/resource.h>
 #include <sys/time.h>
 #include "builtin.h"
-#include "mrsh_getopt.h"
+#include "lsh_getopt.h"
 
 static const char ulimit_usage[] = "usage: ulimit [-f] [blocks]\n";
 
-int builtin_ulimit(struct mrsh_state *state, int argc, char *argv[]) {
+int builtin_ulimit(struct lsh_state *state, int argc, char *argv[]) {
 	(void)state;
-	_mrsh_optind = 0;
+	_lsh_optind = 0;
 	int opt;
-	while ((opt = _mrsh_getopt(argc, argv, ":f")) != -1) {
+	while ((opt = _lsh_getopt(argc, argv, ":f")) != -1) {
 		if (opt != 'f') {
 			fprintf(stderr, "%s", ulimit_usage);
 			return 1;
 		}
 	}
 
-	if (_mrsh_optind == argc - 1) {
-		char *arg = argv[_mrsh_optind];
+	if (_lsh_optind == argc - 1) {
+		char *arg = argv[_lsh_optind];
 		char *end;
 		long int new_limit = strtol(arg, &end, 10);
 		if (end == arg || end[0] != '\0') {
@@ -40,7 +40,7 @@ int builtin_ulimit(struct mrsh_state *state, int argc, char *argv[]) {
 			perror("setrlimit");
 			return 1;
 		}
-	} else if (_mrsh_optind == argc) {
+	} else if (_lsh_optind == argc) {
 		struct rlimit old = { 0 };
 		if (getrlimit(RLIMIT_FSIZE, &old) != 0) {
 			perror("getrlimit");
